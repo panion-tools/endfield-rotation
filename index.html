@@ -1,0 +1,2022 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>エンドフィールド 編成＆ローテーションツール</title>
+  <style>
+    :root {
+      --bg: #dde1e6;
+      --panel: #f6f7f9;
+      --panel-2: #eaedf1;
+      --border: #c6ccd4;
+      --text: #181a1d;
+      --muted: #5f6772;
+      --yellow: #facc15;
+      --yellow-dark: #eab308;
+      --yellow-dim: rgba(250, 204, 21, 0.22);
+      --black: #141619;
+      --white: #ffffff;
+
+      --c-skill: #0284c7;
+      --c-link: #7e22ce;
+      --c-ult: #ca8a04;
+      --c-normal: #334155;
+      --c-heavy: #181a1d;
+      --c-fin: #a16207;
+      --c-either: #475569;
+      --c-plunge: #0f766e;
+
+      --e-heat: #e85d3f;
+      --e-elec: #eab308;
+      --e-cryo: #0ea5e9;
+      --e-nature: #84cc16;
+      --p-crush: #a8875b;
+      --s-stun: #334155;
+      --b-link: #94a3b8;
+      --b-amplify: #0284c7;
+      --d-fragile: #be123c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
+      background:
+        linear-gradient(to right, rgba(24, 26, 29, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(24, 26, 29, 0.04) 1px, transparent 1px),
+        var(--bg);
+      background-size: 36px 36px;
+      color: var(--text);
+      min-height: 100vh;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0 0 14px;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 14px 4px 12px;
+      border-left: 6px solid var(--yellow);
+      background: rgba(255, 255, 255, 0.55);
+    }
+    h2 {
+      font-size: 13px;
+      margin: 0 0 10px;
+      color: var(--text);
+      letter-spacing: 0.04em;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--border);
+      border-radius: 4px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+      position: relative;
+    }
+    .panel::before {
+      content: "";
+      position: absolute;
+      top: -2px;
+      left: 0;
+      width: 56px;
+      height: 3px;
+      background: var(--yellow);
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    button, select, input[type="text"], input[type="search"], textarea {
+      background: var(--white);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      transition: background 0.14s, border-color 0.14s, transform 0.08s;
+    }
+    button, select { cursor: pointer; }
+    button:hover:not(:disabled), select:hover:not(:disabled) {
+      background: var(--yellow-dim);
+      border-color: var(--yellow-dark);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input[type="text"]:focus, input[type="search"]:focus, textarea:focus {
+      outline: none;
+      border-color: var(--yellow-dark);
+      box-shadow: 0 0 0 2px var(--yellow-dim);
+    }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button.active-toggle {
+      background: var(--black);
+      color: var(--yellow);
+      border-color: var(--black);
+    }
+    button.primary {
+      background: var(--black);
+      color: var(--yellow);
+      border-color: var(--black);
+    }
+    button.danger {
+      background: #b91c1c;
+      color: var(--white);
+      border-color: #991b1b;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #991b1b;
+      border-color: #7f1d1d;
+    }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      padding: 5px 9px;
+    }
+    .icon-btn .arrow { font-size: 15px; line-height: 1; }
+    .hint { font-size: 12px; color: var(--muted); }
+
+    /* スクショ用フォーカス表示 */
+    body.shot-mode { padding: 18px; }
+    body.shot-mode .page-title,
+    body.shot-mode .party-panel,
+    body.shot-mode .roster-panel,
+    body.shot-mode .preset-bar,
+    body.shot-mode .sticky-controls,
+    body.shot-mode .builder-row,
+    body.shot-mode .state-editor,
+    body.shot-mode .editor-only-tool,
+    body.shot-mode .shot-hide-hint,
+    body.shot-mode .shot-hide-btn {
+      display: none !important;
+    }
+    body.shot-mode .rotation-panel {
+      margin-bottom: 0;
+      min-height: calc(100vh - 36px);
+      display: flex;
+      flex-direction: column;
+    }
+    body.shot-mode .workspace-split {
+      display: block !important;
+      flex: 1;
+    }
+    .shot-header {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--black);
+      color: var(--white);
+      border-left: 6px solid var(--yellow);
+      border-radius: 4px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      width: 100%;
+    }
+    body.shot-mode .shot-header { display: flex; }
+    .shot-title { font-size: 18px; font-weight: 900; letter-spacing: 0.03em; }
+    .shot-party {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+      justify-content: flex-start;
+    }
+    .shot-party-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      border-radius: 4px;
+      padding: 3px 9px 3px 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--yellow);
+    }
+    .shot-party-chip img {
+      width: 24px;
+      height: 24px;
+      border-radius: 2px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    body.shot-mode .timeline-canvas {
+      flex: 1;
+      min-height: calc(100vh - 185px);
+      padding: 36px 28px;
+    }
+    body.shot-mode .tl-ops { display: none !important; }
+    body.shot-mode .tl-node.is-break .tl-break-bar { opacity: 0.4; }
+
+    /* スクロール追従するローテ作成操作群 */
+    .sticky-controls {
+      position: sticky;
+      top: 6px;
+      z-index: 22;
+      background: rgba(246, 247, 249, 0.96);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--yellow);
+      border-radius: 4px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    }
+    .sticky-controls .toolbar { margin-bottom: 6px; }
+
+    /* プリセットバー */
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 9px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    .preset-name-input { min-width: 190px; }
+    .preset-select-main { min-width: 210px; }
+
+    /* 4人編成スロット */
+    .party-slots {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 760px) { .party-slots { grid-template-columns: repeat(2, 1fr); } }
+    .slot {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 9px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 72px;
+      transition: transform 0.1s, border-color 0.12s, box-shadow 0.12s;
+    }
+    .slot.filled {
+      border-color: var(--yellow-dark);
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.22) 0%, var(--white) 70%);
+      cursor: grab;
+      user-select: none;
+    }
+    .slot.filled:active { cursor: grabbing; }
+    .slot.dragging { opacity: 0.45; }
+    .slot.drop-target {
+      border: 2px dashed var(--black);
+      box-shadow: 0 0 0 3px var(--yellow);
+      transform: scale(1.015);
+    }
+    .slot-num {
+      font-size: 10px;
+      font-weight: 800;
+      color: #854d0e;
+      background: var(--yellow);
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 2px;
+      margin-bottom: 3px;
+      letter-spacing: 0.05em;
+    }
+    .slot-name { font-size: 14px; font-weight: 700; color: var(--text); }
+
+    /* ローテーション操作バー */
+    .builder-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .builder-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .builder-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--black);
+      background: var(--yellow);
+      padding: 2px 7px;
+      border-radius: 2px;
+      margin-right: 2px;
+    }
+    .pick-char {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px 3px 4px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--white);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .pick-char.active {
+      border-color: var(--black);
+      background: var(--yellow);
+      color: var(--black);
+      box-shadow: 0 2px 0 var(--black);
+    }
+    .pick-char .avatar-wrap { width: 30px; height: 30px; border-radius: 3px; font-size: 10px; }
+
+    /* 行動ボタン */
+    .act-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--white);
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+    .act-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .act-btn .glyph-shime { font-size: 14px; font-weight: 900; line-height: 1; }
+    .act-btn .combo-icon { display: inline-flex; align-items: center; gap: 1px; }
+    .act-btn .combo-icon svg { width: 13px; height: 13px; }
+    .act-btn .combo-icon .glyph-shime { font-size: 12px; }
+    .act-btn.skill  { border-color: var(--c-skill); color: #0369a1; }
+    .act-btn.link   { border-color: var(--c-link);  color: #6b21a8; }
+    .act-btn.perfect_link { border-color: #9333ea; background: linear-gradient(135deg, #faf5ff 0%, #fef9c3 100%); color: #581c87; box-shadow: inset 0 0 0 1px var(--yellow-dark); }
+    .act-btn.ult    { border-color: var(--yellow-dark); background: var(--white); color: #854d0e; }
+    .act-btn.ult:hover { background: var(--yellow-dim); border-color: var(--yellow-dark); }
+    .act-btn.normal { border-color: var(--c-normal); color: #1e293b; }
+    .act-btn.heavy  { border-color: var(--black);   color: var(--black); }
+    .act-btn.fin    { border-color: var(--yellow-dark); color: #854d0e; }
+    .act-btn.either { border-color: var(--c-either); color: #334155; }
+    .act-btn.plunge { border-color: var(--c-plunge); color: #115e59; }
+
+    /* 作業エリア（右ドック対応） */
+    .workspace-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    @media (min-width: 1100px) {
+      .workspace-split.dock-right.has-editor {
+        grid-template-columns: minmax(0, 1fr) 390px;
+      }
+      .workspace-split.dock-right.has-editor.editor-collapsed {
+        grid-template-columns: minmax(0, 1fr) 44px;
+      }
+    }
+
+    /* タイムライン */
+    .timeline-canvas {
+      background:
+        linear-gradient(to right, rgba(24, 26, 29, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(24, 26, 29, 0.05) 1px, transparent 1px),
+        #e6e9ee;
+      background-size: 28px 28px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 24px 18px;
+      min-height: 320px;
+    }
+    .timeline-track {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: flex-start;
+      row-gap: 14px;
+      column-gap: 2px;
+      min-height: 240px;
+    }
+    .tl-node {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 9px;
+      cursor: grab;
+      user-select: none;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .tl-node.is-divider { align-self: center; justify-content: center; padding: 6px 6px; }
+    .tl-node.is-break { flex-basis: 100%; width: 100%; padding: 0 4px; margin: -4px 0; gap: 0; align-items: stretch; }
+    .tl-break-bar { width: 100%; height: 8px; display: flex; align-items: center; border-top: 1.5px dashed rgba(24, 26, 29, 0.28); }
+    .tl-node.is-break.selected .tl-break-bar { border-top: 2px dashed var(--black); background: rgba(250, 204, 21, 0.24); border-radius: 2px; }
+    .tl-node:active { cursor: grabbing; }
+    .tl-node.dragging { opacity: 0.42; }
+    .tl-node.drop-before::before,
+    .tl-node.drop-after::after {
+      content: "";
+      position: absolute;
+      top: 18px;
+      bottom: 8px;
+      width: 4px;
+      border-radius: 2px;
+      background: var(--black);
+      box-shadow: 0 0 0 2px var(--yellow);
+      z-index: 6;
+    }
+    .tl-node.drop-before::before { left: 0; }
+    .tl-node.drop-after::after { right: 0; }
+
+    .tl-node.selected .tl-icon,
+    .tl-node.selected .tl-divider-card {
+      outline: 3px solid var(--black);
+      box-shadow: 0 0 0 3px var(--yellow);
+    }
+    .tl-step-num { font-size: 11px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .tl-connector { position: absolute; right: -10px; top: 75px; width: 16px; height: 16px; pointer-events: none; z-index: 0; }
+    .tl-node.is-divider .tl-connector { top: 50%; transform: translateY(-50%); }
+
+    .tl-divider-card {
+      width: 64px;
+      min-height: 116px;
+      border-radius: 6px;
+      background: var(--black);
+      color: var(--white);
+      border: 2px solid var(--yellow);
+      padding: 8px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 5px;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+      position: relative;
+      z-index: 1;
+      flex-shrink: 0;
+      margin: auto 0;
+    }
+    .tl-divider-tags { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .tl-divider-tag {
+      display: inline-block;
+      background: var(--yellow);
+      color: var(--black);
+      font-size: 8.5px;
+      font-weight: 900;
+      padding: 1px 4px;
+      border-radius: 2px;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+    }
+    .tl-divider-tag.end-tag { background: #e2e8f0; color: var(--black); }
+    .tl-divider-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.3;
+      white-space: pre-wrap;
+      word-break: break-word;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      max-height: 92px;
+    }
+
+    .tl-icon {
+      width: 96px;
+      height: 96px;
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--white);
+      border: 2px solid #94a3b8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text);
+      box-shadow: 0 5px 14px rgba(15, 23, 42, 0.14);
+      position: relative;
+      z-index: 1;
+      flex-shrink: 0;
+    }
+    .tl-icon.enhanced-action { border: 2.5px solid var(--yellow-dark); box-shadow: 0 0 0 2.5px var(--yellow), 0 5px 14px rgba(15, 23, 42, 0.25); }
+    .tl-icon.enhanced-skill { border-color: #0284c7; box-shadow: 0 0 0 2.5px var(--yellow), 0 5px 14px rgba(2, 132, 199, 0.3); }
+    .tl-icon.perfect-link { border: 2.5px solid #9333ea; box-shadow: 0 0 0 2.5px var(--yellow), 0 5px 14px rgba(147, 51, 234, 0.32); }
+    .tl-icon img.op-base { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; z-index: 0; }
+    .tl-common-owner {
+      position: absolute; bottom: 3px; left: 3px; width: 28px; height: 28px; border-radius: 4px;
+      object-fit: cover; border: 2px solid var(--black); box-shadow: 0 0 0 1px var(--yellow), 0 2px 5px rgba(0, 0, 0, 0.45);
+      background: var(--white); z-index: 3;
+    }
+    .tl-icon svg, .tl-icon .glyph-shime, .tl-icon .combo-icon, .tl-icon .common-txt { position: relative; z-index: 1; }
+    .tl-icon svg { width: 38px; height: 38px; }
+    .tl-icon .glyph-shime { font-size: 40px; font-weight: 900; line-height: 1; }
+    .tl-icon .combo-icon { display: inline-flex; align-items: center; gap: 3px; }
+    .tl-icon .combo-icon svg { width: 30px; height: 30px; }
+    .tl-icon .combo-icon .glyph-shime { font-size: 30px; color: #b45309; }
+    .tl-icon .common-txt { font-size: 11px; font-weight: 800; }
+    .tl-icon.common-normal { background: linear-gradient(150deg, #f1f5f9, #cbd5e1); border-color: var(--c-normal); color: #0f172a; }
+    .tl-icon.common-heavy  { background: linear-gradient(150deg, #ffffff, #e2e8f0); border-color: var(--black); color: var(--black); }
+    .tl-icon.common-fin    { background: linear-gradient(150deg, #fef9c3, #fde047); border-color: #a16207; color: #713f12; }
+    .tl-icon.common-either { background: linear-gradient(150deg, #f8fafc, #cbd5e1); border-color: #475569; color: #1e293b; }
+    .tl-icon.common-plunge { background: linear-gradient(150deg, #ccfbf1, #99f6e4); border-color: var(--c-plunge); color: #134e4a; }
+
+    .tl-stage-pill {
+      position: absolute; top: 4px; right: 4px; min-width: 28px; padding: 2px 7px; border-radius: 999px;
+      background: var(--black); color: var(--yellow); border: 2px solid var(--yellow);
+      font-size: 12.5px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.15; text-align: center;
+      z-index: 3; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55); font-variant-numeric: tabular-nums;
+    }
+    .tl-stage-pill.skill-pill  { background: #0c4a6e; color: #fef08a; border-color: #7dd3fc; }
+    .tl-stage-pill.link-pill   { background: #3b0764; color: #fef08a; border-color: #d8b4fe; }
+    .tl-stage-pill.normal-pill { background: #0f172a; color: #fef08a; border-color: #cbd5e1; }
+    .tl-stage-pill.ult-pill    { background: #713f12; color: #fef9c3; border-color: #fde047; }
+
+    .tl-enhance-pill {
+      position: absolute; top: 3px; left: 3px; background: var(--yellow); color: var(--black);
+      border: 1px solid var(--black); font-size: 10px; font-weight: 900; padding: 0 4px; border-radius: 3px;
+      line-height: 1.25; z-index: 3; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .tl-badge {
+      position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px;
+      min-width: 96px; justify-content: center; padding: 4px 9px; border-radius: 4px;
+      background: var(--white); border: 1.5px solid #94a3b8; font-size: 11.5px; font-weight: 800; white-space: nowrap;
+    }
+    .tl-badge svg { width: 13px; height: 13px; flex-shrink: 0; }
+    .tl-badge.skill  { border-color: var(--c-skill); color: #0369a1; }
+    .tl-badge.enhanced { background: linear-gradient(90deg, #f8fafc 0%, #fef9c3 100%); box-shadow: inset 0 0 0 1px var(--yellow-dark); }
+    .tl-badge.skill.enhanced { background: linear-gradient(90deg, #e0f2fe 0%, #fef9c3 100%); border-color: #0369a1; color: #0c4a6e; box-shadow: inset 0 0 0 1px var(--yellow-dark); }
+    .tl-badge.link   { border-color: var(--c-link);  color: #6b21a8; }
+    .tl-badge.perfect_link { border-color: #9333ea; background: linear-gradient(90deg, #f3e8ff 0%, #fef9c3 100%); color: #581c87; box-shadow: inset 0 0 0 1px var(--yellow-dark); }
+    .tl-badge.ult    { border-color: var(--yellow-dark); background: var(--white); color: #854d0e; }
+    .tl-badge.ult.enhanced { background: linear-gradient(90deg, #fef08a 0%, #f59e0b 100%); border-color: #92400e; color: #451a03; box-shadow: inset 0 0 0 1px #78350f; }
+    .tl-icon.enhanced-ult { border: 2.5px solid #b45309; box-shadow: 0 0 0 2.5px #facc15, 0 0 14px rgba(245, 158, 11, 0.55), 0 5px 14px rgba(15, 23, 42, 0.25); }
+    .tl-badge.normal { border-color: var(--c-normal); color: #1e293b; }
+    .tl-badge.heavy  { border-color: var(--black);   color: var(--black); }
+    .tl-badge.fin    { border-color: var(--yellow-dark); color: #854d0e; }
+    .tl-badge.either { border-color: var(--c-either); color: #334155; }
+    .tl-badge.plunge { border-color: var(--c-plunge); color: #115e59; }
+
+    .tl-states { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 150px; }
+    .state-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 3px;
+      font-size: 10.5px; font-weight: 800; line-height: 1.3; background: #e9ecef;
+      border: 1.5px solid rgba(24, 26, 29, 0.22); color: var(--text); white-space: nowrap;
+    }
+    .state-chip svg { width: 12px; height: 12px; flex-shrink: 0; }
+    .state-chip img.chip-avatar {
+      width: 14px !important; height: 14px !important; min-width: 14px; max-width: 14px;
+      border-radius: 2px; object-fit: cover; border: 1px solid rgba(24, 26, 29, 0.35); flex-shrink: 0;
+    }
+    .state-chip.heat   { background: rgba(232, 93, 63, 0.16); border-color: var(--e-heat); color: #9a2c16; }
+    .state-chip.elec   { background: rgba(234, 179, 8, 0.22);  border-color: var(--e-elec); color: #713f12; }
+    .state-chip.cryo   { background: rgba(14, 165, 233, 0.16); border-color: var(--e-cryo); color: #075985; }
+    .state-chip.nature { background: rgba(132, 204, 22, 0.2);  border-color: var(--e-nature); color: #3f6212; }
+    .state-chip.crush  { background: rgba(168, 135, 91, 0.22); border-color: var(--p-crush); color: #6d5230; }
+    .state-chip.stun   { background: rgba(51, 65, 85, 0.18);  border-color: var(--s-stun); color: #0f172a; }
+    .state-chip.buff   { background: #e2e8f0; border-color: var(--b-link); color: #1e293b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7); }
+    .state-chip.amplify{ background: rgba(2, 132, 199, 0.16); border-color: var(--b-amplify); color: #075985; }
+    .state-chip.fragile{ background: rgba(190, 18, 60, 0.16); border-color: var(--d-fragile); color: #9f1239; }
+    .state-chip.special{ background: var(--yellow-dim); border-color: var(--yellow-dark); color: #713f12; }
+    .state-chip.blood-non { background: #dbeafe; border-color: #1d4ed8; color: #1e3a8a; }
+    .state-chip.blood-active { background: rgba(185, 28, 28, 0.24); border-color: #b91c1b; color: #7f1d1d; }
+
+    .state-chip.arts-chip { background: var(--black); color: var(--white); border-width: 2px; }
+    .state-chip.arts-chip.heat   { border-color: var(--e-heat); }
+    .state-chip.arts-chip.elec   { border-color: var(--e-elec); }
+    .state-chip.arts-chip.cryo   { border-color: var(--e-cryo); }
+    .state-chip.arts-chip.nature { border-color: var(--e-nature); }
+    .state-chip.arts-chip .arts-mark { display: inline-flex; align-items: center; flex-shrink: 0; }
+    .state-chip.arts-chip.heat   .arts-mark { color: var(--e-heat); }
+    .state-chip.arts-chip.elec   .arts-mark { color: var(--e-elec); }
+    .state-chip.arts-chip.cryo   .arts-mark { color: var(--e-cryo); }
+    .state-chip.arts-chip.nature .arts-mark { color: var(--e-nature); }
+
+    .state-chip.burst-chip { border-width: 2px; outline: 2px solid var(--black); outline-offset: 1px; margin: 1px; font-weight: 900; }
+    .state-chip.burst-chip.heat   { background: var(--e-heat);   border-color: #ffffff; color: #ffffff; }
+    .state-chip.burst-chip.elec   { background: var(--e-elec);   border-color: var(--black); color: var(--black); }
+    .state-chip.burst-chip.cryo   { background: var(--e-cryo);   border-color: #ffffff; color: #ffffff; }
+    .state-chip.burst-chip.nature { background: var(--e-nature); border-color: var(--black); color: var(--black); }
+
+    .tl-ops {
+      position: absolute; top: -2px; right: 2px; display: flex; gap: 3px;
+      opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 5;
+    }
+    .tl-node.is-break .tl-ops { top: -10px; right: 6px; }
+    .tl-node:hover .tl-ops { opacity: 1; pointer-events: auto; }
+    .tl-ops .dup-btn { padding: 1px 6px; font-size: 11px; background: var(--white); color: var(--black); border-color: var(--black); }
+    .tl-ops .del-btn { padding: 1px 6px; font-size: 11px; background: #b91c1c; color: var(--white); border-color: #991b1b; }
+
+    /* 状態エディタパネル */
+    .state-editor {
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1.5px solid #94a3b8;
+      border-left: 5px solid var(--yellow-dark);
+      border-radius: 6px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+      display: none;
+    }
+    .state-editor.open { display: block; }
+    .workspace-split:not(.dock-right) .state-editor {
+      position: sticky;
+      bottom: 10px;
+      max-height: 29vh;
+      overflow-y: auto;
+    }
+    .workspace-split:not(.dock-right) .state-editor.collapsed .editor-grid { display: none; }
+
+    @media (min-width: 1100px) {
+      .workspace-split.dock-right .state-editor {
+        position: sticky;
+        top: 156px;
+        max-height: calc(100vh - 176px);
+        overflow-y: auto;
+      }
+      .workspace-split.dock-right .state-editor.collapsed {
+        padding: 10px 6px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 220px;
+      }
+      .workspace-split.dock-right .state-editor.collapsed .editor-grid,
+      .workspace-split.dock-right .state-editor.collapsed #editorTitle,
+      .workspace-split.dock-right .state-editor.collapsed #copyPrevStateBtn,
+      .workspace-split.dock-right .state-editor.collapsed #resetStepStateBtn,
+      .workspace-split.dock-right .state-editor.collapsed #toggleDockModeBtn {
+        display: none;
+      }
+      .workspace-split.dock-right .state-editor.collapsed .state-editor-head {
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 0;
+        width: 100%;
+      }
+      .workspace-split.dock-right .state-editor.collapsed .editor-head-actions {
+        margin-left: 0;
+        flex-direction: column;
+      }
+      .workspace-split.dock-right .state-editor.collapsed #toggleEditorCollapseBtn {
+        writing-mode: vertical-rl;
+        padding: 10px 4px;
+        letter-spacing: 0.08em;
+      }
+      .rail-title {
+        display: none;
+      }
+      .workspace-split.dock-right .state-editor.collapsed .rail-title {
+        display: block;
+        writing-mode: vertical-rl;
+        font-size: 11px;
+        font-weight: 900;
+        color: var(--black);
+        letter-spacing: 0.08em;
+      }
+    }
+
+    .state-editor-head {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+    .editor-head-actions {
+      margin-left: auto;
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .editor-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .workspace-split:not(.dock-right) .editor-grid {
+      grid-template-columns: repeat(3, minmax(220px, 1fr));
+    }
+    @media (max-width: 980px) {
+      .workspace-split:not(.dock-right) .editor-grid { grid-template-columns: 1fr; }
+    }
+    .editor-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px;
+      min-width: 0;
+    }
+    .editor-box-title {
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 5px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .editor-sub-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 4px 0 2px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+      line-height: 1.2;
+    }
+    .editor-sub-label:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+    .editor-group-sep { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--border); }
+    .editor-box-title + .editor-group-sep { margin-top: 0; padding-top: 0; border-top: none; }
+    .tag-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tag-btn {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px;
+      font-size: 11px; border-radius: 3px; white-space: nowrap; font-weight: 800;
+    }
+    .tag-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
+    .tag-btn.blood-non.active-toggle { background: #1e3a8a; border-color: #172554; color: #eff6ff; }
+    .tag-btn.blood-active.active-toggle { background: #991b1b; border-color: #450a0a; color: #ffffff; }
+    .stack-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; margin-bottom: 4px; font-size: 11.5px; font-weight: 700; flex-wrap: wrap;
+    }
+    .divider-memo-textarea { flex: 1; min-width: 220px; max-width: 440px; min-height: 70px; resize: vertical; line-height: 1.45; }
+    .special-header-row { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+    .stack-label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }
+    .stack-label svg { width: 12px; height: 12px; flex-shrink: 0; }
+    .stack-controls { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; flex-wrap: wrap; }
+    .stack-val { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+    .mode-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--white); }
+    .mode-switch button { border: none; border-radius: 0; padding: 2px 7px; font-size: 11px; background: transparent; }
+    .mode-switch button.active { background: var(--black); color: var(--yellow); }
+    .owner-select { padding: 2px 5px; font-size: 11px; max-width: 125px; }
+    .preset-select { padding: 2px 5px; font-size: 11px; max-width: 125px; }
+    .special-list { display: flex; flex-direction: column; gap: 5px; margin-top: 5px; }
+    .special-item { background: var(--white); border: 1px solid var(--border); border-radius: 4px; padding: 5px 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .special-name-input { width: 100px; padding: 2px 5px; font-size: 11px; }
+    .del-mini { padding: 2px 6px; font-size: 11px; color: #991b1b; border-color: #fca5a5; }
+    .del-mini:hover { background: #fee2e2; border-color: #dc2626; }
+
+    .tag-btn.arts-btn.active-toggle { background: var(--black); color: var(--white); border-width: 2px; }
+    .tag-btn.arts-btn.heat.active-toggle   { border-color: var(--e-heat); }
+    .tag-btn.arts-btn.elec.active-toggle   { border-color: var(--e-elec); }
+    .tag-btn.arts-btn.cryo.active-toggle   { border-color: var(--e-cryo); }
+    .tag-btn.arts-btn.nature.active-toggle { border-color: var(--e-nature); }
+    .tag-btn.arts-btn.heat.active-toggle   svg { color: var(--e-heat); }
+    .tag-btn.arts-btn.elec.active-toggle   svg { color: var(--e-elec); }
+    .tag-btn.arts-btn.cryo.active-toggle   svg { color: var(--e-cryo); }
+    .tag-btn.arts-btn.nature.active-toggle svg { color: var(--e-nature); }
+    .tag-btn.crush.active-toggle { background: rgba(168, 135, 91, 0.22); border-color: var(--p-crush); color: #6d5230; }
+    .tag-btn.stun.active-toggle  { background: rgba(51, 65, 85, 0.18);  border-color: var(--s-stun); color: #0f172a; }
+    .tag-btn.buff.active-toggle  { background: #e2e8f0; border-color: var(--b-link); color: #1e293b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8); }
+    .tag-btn.amplify.active-toggle { background: rgba(2, 132, 199, 0.2); border-color: var(--b-amplify); color: #075985; }
+    .tag-btn.fragile.active-toggle { background: rgba(190, 18, 60, 0.2); border-color: var(--d-fragile); color: #9f1239; }
+    .tag-btn.burst-btn.active-toggle { border-width: 2px; outline: 2px solid var(--black); outline-offset: 1px; }
+    .tag-btn.burst-btn.heat.active-toggle   { background: var(--e-heat);   border-color: #ffffff; color: #ffffff; }
+    .tag-btn.burst-btn.elec.active-toggle   { background: var(--e-elec);   border-color: var(--black); color: var(--black); }
+    .tag-btn.burst-btn.cryo.active-toggle   { background: var(--e-cryo);   border-color: #ffffff; color: #ffffff; }
+    .tag-btn.burst-btn.nature.active-toggle { background: var(--e-nature); border-color: var(--black); color: var(--black); }
+
+    .arts-stage-list { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+    .arts-stage-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--white); border: 1px solid var(--border); border-radius: 3px; padding: 3px 7px; font-size: 11px; font-weight: 800; }
+
+    /* オペレーター一覧 */
+    .roster-search-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .roster-search-input { flex: 1; min-width: 220px; max-width: 360px; }
+    .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+    .op-card { background: var(--white); border: 1px solid var(--border); border-radius: 4px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+    .op-card:hover { border-color: var(--black); }
+    .op-card.selected { background: var(--yellow-dim); border-color: var(--black); box-shadow: inset 0 0 0 2px var(--yellow); }
+    .op-card.blocked { opacity: 0.32; }
+    .avatar-wrap { width: 56px; height: 56px; border-radius: 3px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+    .avatar-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .op-name { font-size: 12px; font-weight: 700; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1 class="page-title">エンドフィールド 編成＆ローテーションツール</h1>
+
+  <!-- 1. 編成4人 -->
+  <div class="panel party-panel">
+    <div class="toolbar">
+      <h2 style="margin:0;">① 現在の編成（<span id="selectedCount">0</span> / 4人）</h2>
+      <span class="hint">※ドラッグ＆ドロップで順番入替／クリックで解除</span>
+      <button id="clearPartyBtn">編成をリセット</button>
+    </div>
+    <div id="partySlots" class="party-slots"></div>
+  </div>
+
+  <!-- 2. ローテーション作成＆プリセット管理 -->
+  <div class="panel rotation-panel">
+    <div id="shotHeader" class="shot-header">
+      <div><div class="shot-title" id="shotTitle">ローテーション</div></div>
+      <div class="shot-party" id="shotParty"></div>
+      <button id="exitShotModeBtn" class="primary">通常表示に戻る (Esc)</button>
+    </div>
+
+    <!-- プリセット保存・呼び出し（二段階式・非追従） -->
+    <div class="preset-bar">
+      <span class="builder-label">プリセット:</span>
+      <input type="text" id="presetNameInput" class="preset-name-input" placeholder="ローテ名（例: 感電軸_開幕）" />
+      <button id="savePresetBtn" class="primary">新規保存</button>
+      <button id="overwritePresetBtn" disabled>上書き</button>
+      <select id="presetSelect" class="preset-select-main" title="保存済みローテを選択">
+        <option value="">保存済みローテを選択...</option>
+      </select>
+      <button id="loadPresetBtn" disabled>読み込む</button>
+      <label class="hint" style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+        <input type="checkbox" id="restorePartyCheck" checked /> 編成も復元
+      </label>
+      <button id="deletePresetBtn" class="del-mini" disabled>削除</button>
+    </div>
+
+    <!-- スクロール追従するローテ作成操作群 -->
+    <div class="sticky-controls">
+      <div class="toolbar">
+        <h2 style="margin:0;" class="editor-only-tool">② ローテーション作成</h2>
+        <span class="hint shot-hide-hint">※ドラッグ＆ドロップで順番入替</span>
+        <button id="newRotationBtn" class="editor-only-tool">+ 新規ローテ</button>
+        <button id="addDividerBtn" class="editor-only-tool">+ 区切り/メモ</button>
+        <button id="addLineBreakBtn" class="editor-only-tool">+ 行改行</button>
+        <button id="undoBtn" class="icon-btn editor-only-tool" disabled title="ひとつ前 (Ctrl/Cmd+Z)" aria-label="ひとつ前 (Undo)">
+          <span class="arrow" aria-hidden="true">↶</span>
+        </button>
+        <button id="redoBtn" class="icon-btn editor-only-tool" disabled title="ひとつあと (Ctrl/Cmd+Y)" aria-label="ひとつあと (Redo)">
+          <span class="arrow" aria-hidden="true">↷</span>
+        </button>
+        <button id="toggleShotModeBtn" class="primary shot-hide-btn">スクショ表示</button>
+        <button id="clearTimelineBtn" class="danger editor-only-tool">クリア</button>
+      </div>
+
+      <div class="builder-row">
+        <div class="builder-group">
+          <span class="builder-label">キャラ選択:</span>
+          <div id="pickerChars" class="builder-group"></div>
+        </div>
+        <div class="builder-group">
+          <span class="builder-label">行動を追加:</span>
+          <button class="act-btn skill" data-action="skill" id="btnSkill">戦技</button>
+          <button class="act-btn link" data-action="link" id="btnLink">連携技</button>
+          <button class="act-btn perfect_link" data-action="perfect_link" id="btnPerfectLink" style="display:none;">完璧連携</button>
+          <button class="act-btn ult" data-action="ult" id="btnUlt">必殺技</button>
+        </div>
+      </div>
+
+      <div class="builder-row" style="border-bottom:none; padding-bottom:0; margin-bottom:0;">
+        <div class="builder-group">
+          <span class="builder-label">共通アイコン:</span>
+          <button class="act-btn normal" data-common="normal" id="btnNormal">通常攻撃</button>
+          <button class="act-btn heavy" data-common="heavy" id="btnHeavy">重攻撃</button>
+          <button class="act-btn fin" data-common="fin" id="btnFin">終撃</button>
+          <button class="act-btn either" data-common="either" id="btnEither">重or終</button>
+          <button class="act-btn plunge" data-common="plunge" id="btnPlunge">落下攻撃</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="workspaceSplit" class="workspace-split dock-right">
+      <div class="timeline-canvas" id="timelineCanvas">
+        <div id="timelineTrack" class="timeline-track"></div>
+      </div>
+
+      <div id="stateEditor" class="state-editor">
+        <div class="state-editor-head">
+          <strong id="editorTitle" style="font-size:12.5px;">ステップ編集</strong>
+          <span class="rail-title">ステップ編集</span>
+          <div class="editor-head-actions">
+            <button id="copyPrevStateBtn">直前引継</button>
+            <button id="resetStepStateBtn">リセット</button>
+            <button id="toggleDockModeBtn" type="button">下固定に切替</button>
+            <button id="toggleEditorCollapseBtn" type="button">右に畳む</button>
+          </div>
+        </div>
+        <div id="editorBody" class="editor-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. オペレーター一覧 -->
+  <div class="panel roster-panel">
+    <h2>オペレーター一覧（クリックで選択・解除）</h2>
+    <div class="roster-search-row">
+      <input type="search" id="rosterSearchInput" class="roster-search-input" placeholder="オペレーター名で検索（例: アークライト、オクギ）" />
+      <button id="clearRosterSearchBtn" type="button">検索クリア</button>
+      <span id="rosterResultCount" class="hint"></span>
+    </div>
+    <div id="rosterGrid" class="roster-grid"></div>
+  </div>
+
+  <datalist id="specialLabelHistory"></datalist>
+
+  <script>
+    const PARTY_KEY = "endfield_party_selection_v1";
+    const TIMELINE_KEY = "endfield_rotation_timeline_v2";
+    const PRESETS_KEY = "endfield_rotation_presets_v1";
+    const HISTORY_LIMIT = 50;
+
+    const OPERATORS = [
+      { id: "arclight", name: "アークライト", icon: "icons/アークライト.png" },
+      { id: "ivyena", name: "アイビーエナ", icon: "icons/アイビーエナ.png" },
+      { id: "akekuri", name: "アケクリ", icon: "icons/アケクリ.png" },
+      { id: "alderia", name: "アルデリア", icon: "icons/アルデリア.png" },
+      { id: "alesh", name: "アレッシュ", icon: "icons/アレッシュ.png" },
+      { id: "antal", name: "アンタル", icon: "icons/アンタル.png" },
+      { id: "yvonne", name: "イヴォンヌ", icon: "icons/イヴォンヌ.png" },
+      { id: "wolfgard", name: "ウルフガード", icon: "icons/ウルフガード.png" },
+      { id: "esterella", name: "エステーラ", icon: "icons/エステーラ.png" },
+      { id: "ember", name: "エンバー", icon: "icons/エンバー.png" },
+      { id: "okugi_will", name: "意志オクギ", icon: "icons/オクギ.png", group: "okugi" },
+      { id: "okugi_intel", name: "知性オクギ", icon: "icons/オクギ.png", group: "okugi" },
+      { id: "camille", name: "カミーユ", icon: "icons/カミーユ.png" },
+      { id: "catcher", name: "キャッチャー", icon: "icons/キャッチャー.png" },
+      { id: "gilberta", name: "ギルベルタ", icon: "icons/ギルベルタ.png" },
+      { id: "k_chan", name: "ケーちゃん", icon: "icons/ケーちゃん.png" },
+      { id: "zaihi", name: "ザイヒ", icon: "icons/ザイヒ.png" },
+      { id: "su", name: "スー", icon: "icons/スー.png" },
+      { id: "snowshine", name: "スノーシャイン", icon: "icons/スノーシャイン.png" },
+      { id: "zoan", name: "ゾアン", icon: "icons/ゾアン.png" },
+      { id: "dapan", name: "ダパン", icon: "icons/ダパン.png" },
+      { id: "tantan", name: "タンタン", icon: "icons/タンタン.png" },
+      { id: "chen", name: "チェン", icon: "icons/チェン.png" },
+      { id: "tiforos", name: "ティフォロス", icon: "icons/ティフォロス.png" },
+      { id: "nanchi", name: "ナンチー", icon: "icons/ナンチー.png" },
+      { id: "petit_ena", name: "プチエナ", icon: "icons/プチエナ.png" },
+      { id: "fluorite", name: "フローライト", icon: "icons/フローライト.png" },
+      { id: "perica", name: "ペリカ", icon: "icons/ペリカ.png" },
+      { id: "pogranichnik", name: "ポグラニチニク", icon: "icons/ポグラニチニク.png" },
+      { id: "mi_fu", name: "ミ・フ", icon: "icons/ミ・フ.png" },
+      { id: "mimino", name: "ミミノ", icon: "icons/ミミノ.png" },
+      { id: "minho", name: "ミンホ", icon: "icons/ミンホ.png" },
+      { id: "last_rite", name: "ラストライト", icon: "icons/ラストライト.png" },
+      { id: "rino", name: "リーノ", icon: "icons/リーノ.png" },
+      { id: "lifeng", name: "リーフォン", icon: "icons/リーフォン.png" },
+      { id: "laevatain", name: "レーヴァテイン", icon: "icons/レーヴァテイン.png" },
+      { id: "rossi", name: "ロッシ", icon: "icons/ロッシ.png" },
+      { id: "warfarin", name: "ワルファリン", icon: "icons/ワルファリン.png" },
+      { id: "endministrator", name: "管理人", icon: "icons/管理人.png" }
+    ];
+
+    const SWORD_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>`;
+    const NORMAL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5"/><path d="M14 5h5v5"/></svg>`;
+    const PLUNGE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v14"/><path d="m7 12 5 5 5-5"/><path d="M4 21h16"/></svg>`;
+    const LINK_BUFF_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 4 7V4h3l10.5 10.5" opacity="0.45"/><path d="M17.5 14.5 9 6V3h3l8.5 8.5" opacity="0.72"/><path d="M12.5 19.5 3 10v3l9.5 9.5"/><path d="M18 19l3-3"/></svg>`;
+    const AMPLIFY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 11 7-7 7 7"/><path d="m5 20 7-7 7 7"/></svg>`;
+    const FRAGILE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 4 7 7 7-7"/><path d="m5 13 7 7 7-7"/></svg>`;
+
+    const ATTACH_HEAT_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c2.5 3.5 6 6.2 6 10.5a6 6 0 1 1-12 0c0-2.6 1.3-4.8 3-6.6.1 1.6.9 2.7 2 3.1C11.1 6.7 11.4 4.2 12 2z"/></svg>`;
+    const ATTACH_CRYO_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M4.9 7l14.2 10M19.1 7 4.9 17"/></svg>`;
+    const ATTACH_NATURE_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 4.5C12.5 4.5 6.5 8.5 5 15.5c-.4 1.8-.3 3.2.1 4.2 1 .4 2.4.5 4.2.1 7-1.5 11-7.5 11-14.5v-.8z"/><path d="M6.2 17.8 15.8 8.2" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>`;
+
+    const BURN_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.6 1.5c.3 2.4-.9 4.2-2.2 5.7C11.5 5.4 12 3.8 11.7 2 8.7 4.4 5.2 8.5 5.2 13.7a6.8 6.8 0 0 0 13.6 0c0-3.6-1.8-6.4-3.7-8.7.2 1.8-.3 3.2-1.4 4.1.6-2.9.2-5.4-1.1-7.6z"/><path d="M12 11.2c1.8 2 2.8 3.6 2.8 5.4a2.8 2.8 0 0 1-5.6 0c0-1.6.9-3.1 2.8-5.4z" fill="#fef08a" opacity="0.9"/></svg>`;
+    const FREEZE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/><path d="m9.2 4.8 2.8 2.8 2.8-2.8M9.2 19.2l2.8-2.8 2.8 2.8M4.8 9.2l2.8 2.8-2.8 2.8M19.2 9.2l-2.8 2.8 2.8 2.8"/></svg>`;
+    const CORROSION_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v4.4L4.7 16.5A3 3 0 0 0 7.3 21h9.4a3 3 0 0 0 2.6-4.5L14 7.4V3"/><path d="M7.6 14.5c2.2-1.4 6.6-1.4 8.8 0l2.1 3.4a1.6 1.6 0 0 1-1.4 2.4H6.7a1.6 1.6 0 0 1-1.4-2.4z" fill="currentColor" fill-opacity="0.28"/><circle cx="10" cy="17.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="13.8" cy="15.8" r="0.9" fill="currentColor" stroke="none"/><circle cx="13.2" cy="18.6" r="1.2" fill="currentColor" stroke="none"/></svg>`;
+
+    const ACTION_META = {
+      skill:  { label: "戦技",     short: "戦技", iconHtml: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2"/></svg>` },
+      link:   { label: "連携技",   short: "連携", iconHtml: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>` },
+      perfect_link: { label: "完璧連携", short: "完連", iconHtml: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/><polygon points="12 2 13.8 6.2 18 8 13.8 9.8 12 14 10.2 9.8 6 8 10.2 6.2" fill="currentColor" stroke="none"/></svg>` },
+      ult:    { label: "必殺技",   short: "必殺", iconHtml: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>` },
+      normal: { label: "通常攻撃", short: "通常", iconHtml: NORMAL_SVG },
+      heavy:  { label: "重攻撃",   short: "重撃", iconHtml: SWORD_SVG },
+      fin:    { label: "終撃",     short: "終撃", iconHtml: `<span class="glyph-shime">〆</span>` },
+      either: { label: "重or終",   short: "重/終", iconHtml: `<span class="combo-icon">${SWORD_SVG}<span class="glyph-shime">〆</span></span>` },
+      plunge: { label: "落下攻撃", short: "落下", iconHtml: PLUNGE_SVG }
+    };
+
+    const ELEMENT_ATTACH = [
+      { key: "heat",   label: "灼熱付着", color: "#e85d3f", svg: ATTACH_HEAT_SVG },
+      { key: "elec",   label: "電磁付着", color: "#eab308", svg: `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10"/></svg>` },
+      { key: "cryo",   label: "寒冷付着", color: "#0ea5e9", svg: ATTACH_CRYO_SVG },
+      { key: "nature", label: "自然付着", color: "#84cc16", svg: ATTACH_NATURE_SVG }
+    ];
+
+    const CRUSH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4z"/></svg>`;
+    const BURST_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg>`;
+
+    const PHYS_STATUS = [
+      { key: "lift",   label: "浮遊", cls: "crush", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M6 11l6-6 6 6M4 20h16"/></svg>` },
+      { key: "knock",  label: "転倒", cls: "crush", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M6 13l6 6 6-6M4 4h16"/></svg>` },
+      { key: "smash",  label: "猛撃", cls: "crush", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 5l14 14M19 9v10H9"/></svg>` },
+      { key: "shatter",label: "破砕", cls: "crush", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4z"/><path d="m12 12 7-4M12 12l-6 5"/></svg>` }
+    ];
+
+    const ARTS_STATUS = [
+      { key: "burn",      label: "燃焼", element: "heat",   color: "#e85d3f", svg: BURN_SVG },
+      { key: "shock",     label: "感電", element: "elec",   color: "#eab308", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M3 10c2-3 4-3 6 0s4 3 6 0 4-3 6 0M3 16c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></svg>` },
+      { key: "freeze",    label: "凍結", element: "cryo",   color: "#0ea5e9", svg: FREEZE_SVG },
+      { key: "corrosion", label: "腐食", element: "nature", color: "#84cc16", svg: CORROSION_SVG }
+    ];
+
+    const BURST_STATUS = [
+      { key: "heat_burst",   label: "灼熱爆発", element: "heat",   svg: BURST_SVG },
+      { key: "elec_burst",   label: "電磁爆発", element: "elec",   svg: BURST_SVG },
+      { key: "cryo_burst",   label: "寒冷爆発", element: "cryo",   svg: BURST_SVG },
+      { key: "nature_burst", label: "自然爆発", element: "nature", svg: BURST_SVG }
+    ];
+
+    const EXTRA_STATUS = [
+      { key: "amplify", label: "増幅", cls: "amplify", svg: AMPLIFY_SVG },
+      { key: "fragile", label: "脆弱", cls: "fragile", svg: FRAGILE_SVG },
+      { key: "stun", label: "行動停止", cls: "stun", svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6.5" r="2.6"/><path d="M4.5 19.5c0-2.8 2-4.7 4.5-4.7 1.2 0 2.3.4 3.1 1.2"/><rect x="13.5" y="13.5" width="7" height="6.5" rx="1.2"/><path d="M15.3 13.5v-2.1a1.7 1.7 0 0 1 3.4 0v2.1"/></svg>` }
+    ];
+
+    const ALL_STATUS = [...PHYS_STATUS, ...EXTRA_STATUS];
+
+    function toRoman(n) {
+      const num = Math.max(1, Number(n) || 1);
+      if (num > 39) return String(num);
+      const table = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+      let rem = num, out = "";
+      for (const [val, sym] of table) { while (rem >= val) { out += sym; rem -= val; } }
+      return out;
+    }
+
+    function createSpecialEntry(label = "", count = 0, ownerId = null) {
+      return { id: "sp_" + Math.random().toString(36).slice(2, 9), label, count: Math.max(0, Math.min(99, Number(count) || 0)), ownerId: ownerId || null };
+    }
+    function formatSpecialChipText(item) {
+      const label = (item.label || "").trim() || "固有";
+      const count = Number(item.count) || 0;
+      return count > 0 ? `${label}×${count}` : label;
+    }
+    function defaultArtsStages() { return { burn: 0, shock: 0, freeze: 0, corrosion: 0 }; }
+    function defaultState() {
+      return {
+        ultStage: 1, linkStage: 1, skillStage: 1, normalStage: 1,
+        skillEnhanced: false, linkEnhanced: false, ultEnhanced: false, normalEnhanced: false, heavyEnhanced: false,
+        attach: { heat: 0, elec: 0, cryo: 0, nature: 0 }, crush: 0,
+        linkBuff: 0, linkEnabled: false,
+        artsStages: defaultArtsStages(), artsEnabled: { burn: false, shock: false, freeze: false, corrosion: false },
+        warfarinBloodMode: null, specialStocks: [], statuses: []
+      };
+    }
+
+    function normalizeStep(step) {
+      if (step?.type === "break") return { type: "break" };
+      if (step?.type === "divider") {
+        return {
+          type: "divider",
+          label: typeof step.label === "string" ? step.label : "",
+          isLoopStart: step.isLoopStart !== undefined ? Boolean(step.isLoopStart) : false,
+          isLoopEnd: step.isLoopEnd !== undefined ? Boolean(step.isLoopEnd) : false
+        };
+      }
+      const st = step?.state || {};
+      const stages = { ...defaultArtsStages(), ...(st.artsStages || {}) };
+      const enabled = { burn: false, shock: false, freeze: false, corrosion: false, ...(st.artsEnabled || {}) };
+      const removedKeys = new Set([...ARTS_STATUS.map(a => a.key), "buff", "debuff", "link"]);
+      const oldStatuses = Array.isArray(st.statuses) ? st.statuses : [];
+      let linkBuff = Math.max(0, Math.min(99, Number(st.linkBuff) || 0));
+      let linkEnabled = Boolean(st.linkEnabled);
+      if (linkBuff === 0 && oldStatuses.includes("link")) { linkBuff = 1; linkEnabled = true; }
+      if (linkBuff > 0) linkEnabled = true;
+      ARTS_STATUS.forEach(a => {
+        const v = Math.max(0, Math.min(99, Number(stages[a.key]) || 0));
+        if (v === 0 && oldStatuses.includes(a.key)) { stages[a.key] = 1; enabled[a.key] = true; }
+        else { stages[a.key] = v; if (v > 0) enabled[a.key] = true; }
+      });
+      const specialStocks = Array.isArray(st.specialStocks)
+        ? st.specialStocks.map(item => createSpecialEntry(item?.label || "", item?.count ?? 0, item?.ownerId || null))
+        : [];
+      const warfarinBloodMode = (st.warfarinBloodMode === "non_blood" || st.warfarinBloodMode === "blood")
+        ? st.warfarinBloodMode : null;
+      return {
+        ...step,
+        charId: step.type === "common" ? (step.charId || null) : step.charId,
+        state: {
+          ...defaultState(), ...st,
+          warfarinBloodMode,
+          normalStage: st.normalStage || 1,
+          skillEnhanced: Boolean(st.skillEnhanced),
+          linkEnhanced: Boolean(st.linkEnhanced),
+          ultEnhanced: Boolean(st.ultEnhanced),
+          normalEnhanced: Boolean(st.normalEnhanced),
+          heavyEnhanced: Boolean(st.heavyEnhanced),
+          linkBuff, linkEnabled, specialStocks,
+          attach: { ...defaultState().attach, ...(st.attach || {}) },
+          artsStages: stages, artsEnabled: enabled,
+          statuses: oldStatuses.filter(k => !removedKeys.has(k))
+        }
+      };
+    }
+
+    function cloneSnapshot() {
+      return {
+        party: [...selectedIds],
+        timeline: JSON.parse(JSON.stringify(timeline)),
+        selectedStepIdx,
+        activePresetId,
+        presetName: document.getElementById("presetNameInput").value
+      };
+    }
+
+    let selectedIds = loadSelection();
+    let timeline = loadTimeline();
+    let presets = loadPresets();
+    let activePresetId = "";
+    let activeCharId = selectedIds[0] || null;
+    let selectedStepIdx = timeline.length > 0 ? 0 : null;
+    let dragSrcIdx = null;
+    let dragPartyIdx = null;
+    let undoStack = [];
+    let redoStack = [];
+    let rosterQuery = "";
+
+    function pushHistory() {
+      undoStack.push(cloneSnapshot());
+      if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+      redoStack = [];
+      updateHistoryButtons();
+    }
+
+    function applySnapshot(snap) {
+      selectedIds = [...snap.party];
+      timeline = (snap.timeline || []).map(normalizeStep);
+      selectedStepIdx = snap.selectedStepIdx;
+      activePresetId = snap.activePresetId || "";
+      document.getElementById("presetNameInput").value = snap.presetName || "";
+      if (selectedStepIdx !== null && selectedStepIdx >= timeline.length) selectedStepIdx = timeline.length - 1;
+      if (!selectedIds.includes(activeCharId)) activeCharId = selectedIds[0] || null;
+      saveSelection(); saveTimeline(); render(); updateHistoryButtons();
+    }
+
+    function updateHistoryButtons() {
+      document.getElementById("undoBtn").disabled = undoStack.length === 0;
+      document.getElementById("redoBtn").disabled = redoStack.length === 0;
+    }
+
+    function getOperator(id) { return OPERATORS.find(op => op.id === id); }
+
+    function loadSelection() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(PARTY_KEY) || "[]");
+        if (Array.isArray(raw)) {
+          const valid = new Set(OPERATORS.map(op => op.id));
+          const deduped = [], usedGroups = new Set();
+          for (const id of raw) {
+            if (!valid.has(id) || deduped.includes(id)) continue;
+            const op = getOperator(id);
+            if (op?.group) { if (usedGroups.has(op.group)) continue; usedGroups.add(op.group); }
+            deduped.push(id);
+            if (deduped.length >= 4) break;
+          }
+          return deduped;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    function loadTimeline() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(TIMELINE_KEY) || "[]");
+        return Array.isArray(raw) ? raw.map(normalizeStep) : [];
+      } catch (e) {}
+      return [];
+    }
+
+    function loadPresets() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(PRESETS_KEY) || "[]");
+        return Array.isArray(raw) ? raw : [];
+      } catch (e) {}
+      return [];
+    }
+
+    function saveSelection() { localStorage.setItem(PARTY_KEY, JSON.stringify(selectedIds)); }
+    function saveTimeline() { localStorage.setItem(TIMELINE_KEY, JSON.stringify(timeline)); }
+    function savePresets() { localStorage.setItem(PRESETS_KEY, JSON.stringify(presets)); }
+
+    function renderPresetControls() {
+      const sel = document.getElementById("presetSelect");
+      const cur = activePresetId;
+      sel.innerHTML = `<option value="">保存済みローテを選択...</option>`;
+      presets.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = `${p.name}（${(p.timeline || []).length}手）`;
+        sel.appendChild(opt);
+      });
+      sel.value = presets.some(p => p.id === cur) ? cur : "";
+      activePresetId = sel.value;
+      const hasSelection = Boolean(activePresetId);
+      document.getElementById("loadPresetBtn").disabled = !hasSelection;
+      document.getElementById("deletePresetBtn").disabled = !hasSelection;
+      document.getElementById("overwritePresetBtn").disabled = !hasSelection;
+    }
+
+    function loadPresetById(presetId) {
+      const target = presets.find(p => p.id === presetId);
+      if (!target) return;
+      if (timeline.length > 0 && !confirm(`「${target.name}」を読み込みますか？現在のローテーションは置き換わります（Undoで戻せます）。`)) return;
+      activePresetId = target.id;
+      pushHistory();
+      if (document.getElementById("restorePartyCheck").checked && Array.isArray(target.party)) {
+        selectedIds = [...target.party];
+        activeCharId = selectedIds[0] || null;
+        saveSelection();
+      }
+      timeline = (target.timeline || []).map(normalizeStep);
+      selectedStepIdx = timeline.length > 0 ? 0 : null;
+      document.getElementById("presetNameInput").value = target.name;
+      saveTimeline(); render();
+    }
+
+    function renderShotHeader() {
+      const titleEl = document.getElementById("shotTitle");
+      const partyEl = document.getElementById("shotParty");
+      const typed = (document.getElementById("presetNameInput").value || "").trim();
+      titleEl.textContent = typed || "ローテーション";
+      partyEl.innerHTML = "";
+      if (selectedIds.length === 0) {
+        partyEl.innerHTML = `<span class="hint" style="color:#cbd5e1;">編成未選択</span>`;
+        return;
+      }
+      selectedIds.forEach(id => {
+        const op = getOperator(id);
+        if (!op) return;
+        const chip = document.createElement("div");
+        chip.className = "shot-party-chip";
+        const img = document.createElement("img");
+        img.src = op.icon; img.alt = op.name;
+        img.addEventListener("error", () => img.remove());
+        const name = document.createElement("span"); name.textContent = op.name;
+        chip.append(img, name); partyEl.appendChild(chip);
+      });
+    }
+
+    function getUsedSpecialLabels() {
+      const seen = new Set(), labels = [];
+      timeline.forEach(step => {
+        if (step.type === "divider" || step.type === "break") return;
+        (step.state?.specialStocks || []).forEach(item => {
+          const trimmed = (item.label || "").trim();
+          if (trimmed && !seen.has(trimmed)) { seen.add(trimmed); labels.push(trimmed); }
+        });
+      });
+      return labels;
+    }
+
+    function syncSpecialLabelDatalist() {
+      const dl = document.getElementById("specialLabelHistory");
+      dl.innerHTML = "";
+      getUsedSpecialLabels().forEach(label => {
+        const opt = document.createElement("option"); opt.value = label; dl.appendChild(opt);
+      });
+    }
+
+    function decorateActionButtons() {
+      [["btnSkill","skill"],["btnLink","link"],["btnPerfectLink","perfect_link"],["btnUlt","ult"],["btnNormal","normal"],["btnHeavy","heavy"],["btnFin","fin"],["btnEither","either"],["btnPlunge","plunge"]]
+        .forEach(([id, key]) => {
+          const btn = document.getElementById(id);
+          const meta = ACTION_META[key];
+          btn.innerHTML = `${meta.iconHtml}<span>${meta.label}</span>`;
+        });
+    }
+
+    function createAvatar(op) {
+      const wrap = document.createElement("div");
+      wrap.className = "avatar-wrap";
+      const img = document.createElement("img");
+      img.src = op.icon; img.alt = op.name;
+      img.addEventListener("error", () => { img.remove(); wrap.textContent = op.name.slice(0, 2); });
+      wrap.appendChild(img);
+      return wrap;
+    }
+
+    function toggleOperator(id) {
+      const idx = selectedIds.indexOf(id);
+      if (idx >= 0) {
+        pushHistory(); selectedIds.splice(idx, 1);
+        if (activeCharId === id) activeCharId = selectedIds[0] || null;
+        saveSelection(); render(); return;
+      }
+      const target = getOperator(id);
+      if (!target) return;
+      if (target.group) {
+        const conflictId = selectedIds.find(sid => getOperator(sid)?.group === target.group);
+        if (conflictId) { alert(`${getOperator(conflictId).name} と ${target.name} は同時に編成できません。`); return; }
+      }
+      if (selectedIds.length >= 4) { alert("編成は最大4人までです。"); return; }
+      pushHistory(); selectedIds.push(id);
+      if (!activeCharId) activeCharId = id;
+      saveSelection(); render();
+    }
+
+    function swapPartySlots(fromIdx, toIdx) {
+      if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+      if (fromIdx < 0 || fromIdx >= selectedIds.length) return;
+      pushHistory();
+      const [moved] = selectedIds.splice(fromIdx, 1);
+      selectedIds.splice(Math.max(0, Math.min(selectedIds.length, toIdx)), 0, moved);
+      saveSelection(); render();
+    }
+
+    function renderPartySlots() {
+      const container = document.getElementById("partySlots");
+      container.innerHTML = "";
+      document.getElementById("selectedCount").textContent = String(selectedIds.length);
+      for (let i = 0; i < 4; i++) {
+        const op = selectedIds[i] ? getOperator(selectedIds[i]) : null;
+        const slot = document.createElement("div");
+        slot.className = "slot" + (op ? " filled" : "");
+        if (op) {
+          slot.draggable = true;
+          slot.appendChild(createAvatar(op));
+          const meta = document.createElement("div");
+          meta.innerHTML = `<div class="slot-num">SLOT 0${i + 1}</div><div class="slot-name">${op.name}</div>`;
+          slot.appendChild(meta);
+          slot.addEventListener("click", () => toggleOperator(op.id));
+          slot.addEventListener("dragstart", (e) => {
+            dragPartyIdx = i; slot.classList.add("dragging");
+            if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("application/x-endfield-party", String(i)); }
+          });
+          slot.addEventListener("dragend", () => {
+            dragPartyIdx = null;
+            document.querySelectorAll("#partySlots .slot").forEach(s => s.classList.remove("dragging", "drop-target"));
+          });
+        } else {
+          const empty = document.createElement("div"); empty.className = "avatar-wrap"; empty.textContent = "空き";
+          const meta = document.createElement("div"); meta.innerHTML = `<div class="slot-num">SLOT 0${i + 1}</div><div class="slot-name" style="color:var(--muted);">未選択</div>`;
+          slot.append(empty, meta);
+        }
+        slot.addEventListener("dragover", (e) => {
+          if (dragPartyIdx === null || dragPartyIdx === i) return;
+          e.preventDefault();
+          document.querySelectorAll("#partySlots .slot").forEach(s => s.classList.remove("drop-target"));
+          slot.classList.add("drop-target");
+        });
+        slot.addEventListener("dragleave", () => slot.classList.remove("drop-target"));
+        slot.addEventListener("drop", (e) => {
+          if (dragPartyIdx === null) return;
+          e.preventDefault();
+          const from = dragPartyIdx; dragPartyIdx = null;
+          document.querySelectorAll("#partySlots .slot").forEach(s => s.classList.remove("dragging", "drop-target"));
+          swapPartySlots(from, i);
+        });
+        container.appendChild(slot);
+      }
+    }
+
+    function renderPickerChars() {
+      const container = document.getElementById("pickerChars");
+      container.innerHTML = "";
+      if (selectedIds.length === 0) {
+        container.innerHTML = `<span class="hint">下のオペレーター一覧からまず1〜4人選んでください</span>`;
+        return;
+      }
+      if (!selectedIds.includes(activeCharId)) activeCharId = selectedIds[0];
+      selectedIds.forEach(id => {
+        const op = getOperator(id); if (!op) return;
+        const btn = document.createElement("div");
+        btn.className = "pick-char" + (id === activeCharId ? " active" : "");
+        btn.appendChild(createAvatar(op));
+        const name = document.createElement("span"); name.textContent = op.name;
+        btn.appendChild(name);
+        btn.addEventListener("click", () => { activeCharId = id; renderPickerChars(); });
+        container.appendChild(btn);
+      });
+      const perfBtn = document.getElementById("btnPerfectLink");
+      if (perfBtn) perfBtn.style.display = activeCharId === "rossi" ? "" : "none";
+    }
+
+    function clearDropMarkers() {
+      document.querySelectorAll("#timelineTrack .tl-node").forEach(n => n.classList.remove("drop-before", "drop-after", "dragging"));
+    }
+
+    function moveStepTo(fromIdx, toIdx) {
+      if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+      if (fromIdx < 0 || fromIdx >= timeline.length) return;
+      pushHistory();
+      const [moved] = timeline.splice(fromIdx, 1);
+      const bounded = Math.max(0, Math.min(timeline.length, toIdx));
+      timeline.splice(bounded, 0, moved);
+      selectedStepIdx = bounded;
+      saveTimeline(); renderTimeline();
+    }
+
+    function duplicateStepAt(idx) {
+      if (idx < 0 || idx >= timeline.length) return;
+      pushHistory();
+      const copy = JSON.parse(JSON.stringify(timeline[idx]));
+      if (copy.state?.specialStocks) {
+        copy.state.specialStocks = copy.state.specialStocks.map(it => ({ ...it, id: "sp_" + Math.random().toString(36).slice(2, 9) }));
+      }
+      timeline.splice(idx + 1, 0, copy);
+      selectedStepIdx = idx + 1;
+      saveTimeline(); renderTimeline();
+    }
+
+    function syncEditorLabels() {
+      const split = document.getElementById("workspaceSplit");
+      const editor = document.getElementById("stateEditor");
+      const collapseBtn = document.getElementById("toggleEditorCollapseBtn");
+      const dockBtn = document.getElementById("toggleDockModeBtn");
+      const isDockRight = split.classList.contains("dock-right") && window.innerWidth >= 1100;
+      const isCollapsed = editor.classList.contains("collapsed");
+
+      split.classList.toggle("editor-collapsed", isCollapsed);
+      dockBtn.textContent = split.classList.contains("dock-right") ? "下固定に切替" : "右ドックに切替";
+      if (isDockRight) {
+        collapseBtn.textContent = isCollapsed ? "« 開く" : "右に畳む";
+      } else {
+        collapseBtn.textContent = isCollapsed ? "展開する" : "折りたたむ";
+      }
+    }
+
+    function renderTimeline() {
+      syncSpecialLabelDatalist();
+      renderShotHeader();
+      const track = document.getElementById("timelineTrack");
+      track.innerHTML = "";
+
+      if (timeline.length === 0) {
+        selectedStepIdx = null;
+        track.innerHTML = `<span class="hint">まだ何も追加されていません。キャラを選んで行動を追加するか、「+ 区切り/メモ」を押してください。</span>`;
+        renderStateEditor();
+        return;
+      }
+      if (selectedStepIdx === null || selectedStepIdx >= timeline.length) selectedStepIdx = timeline.length - 1;
+
+      let localStepNum = 0;
+      timeline.forEach((step, idx) => {
+        const isBreak = step.type === "break";
+        const nextStep = timeline[idx + 1];
+        const showConnector = idx < timeline.length - 1 && !isBreak && nextStep?.type !== "break";
+
+        const node = document.createElement("div");
+        node.className = "tl-node"
+          + (step.type === "divider" ? " is-divider" : "")
+          + (isBreak ? " is-break" : "")
+          + (idx === selectedStepIdx ? " selected" : "");
+        node.draggable = true;
+        node.addEventListener("click", () => { selectedStepIdx = idx; renderTimeline(); });
+
+        node.addEventListener("dragstart", (e) => {
+          dragSrcIdx = idx; node.classList.add("dragging");
+          if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(idx)); }
+        });
+        node.addEventListener("dragover", (e) => {
+          if (dragSrcIdx === null || dragSrcIdx === idx) return;
+          e.preventDefault();
+          const rect = node.getBoundingClientRect();
+          const after = e.clientX > rect.left + rect.width / 2;
+          document.querySelectorAll("#timelineTrack .tl-node").forEach(n => n.classList.remove("drop-before", "drop-after"));
+          node.classList.add(after ? "drop-after" : "drop-before");
+        });
+        node.addEventListener("drop", (e) => {
+          if (dragSrcIdx === null) return;
+          e.preventDefault();
+          const src = dragSrcIdx !== null ? dragSrcIdx : Number(e.dataTransfer?.getData("text/plain"));
+          const rect = node.getBoundingClientRect();
+          let targetIdx = (e.clientX > rect.left + rect.width / 2) ? idx + 1 : idx;
+          if (!Number.isNaN(src) && src >= 0 && src < timeline.length) {
+            if (src < targetIdx) targetIdx -= 1;
+            moveStepTo(src, targetIdx);
+          }
+          dragSrcIdx = null; clearDropMarkers();
+        });
+        node.addEventListener("dragend", () => { dragSrcIdx = null; clearDropMarkers(); });
+
+        const ops = document.createElement("div");
+        ops.className = "tl-ops";
+        const dupBtn = document.createElement("button");
+        dupBtn.className = "dup-btn"; dupBtn.textContent = "複製";
+        dupBtn.addEventListener("click", (e) => { e.stopPropagation(); duplicateStepAt(idx); });
+        const delBtn = document.createElement("button");
+        delBtn.className = "del-btn"; delBtn.textContent = "×";
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation(); pushHistory(); timeline.splice(idx, 1);
+          if (selectedStepIdx >= timeline.length) selectedStepIdx = timeline.length - 1;
+          saveTimeline(); renderTimeline();
+        });
+        ops.append(dupBtn, delBtn); node.appendChild(ops);
+
+        if (isBreak) {
+          localStepNum = 0;
+          const bar = document.createElement("div"); bar.className = "tl-break-bar";
+          node.appendChild(bar); track.appendChild(node); return;
+        }
+
+        if (step.type === "divider") {
+          const card = document.createElement("div"); card.className = "tl-divider-card";
+          const tags = document.createElement("div"); tags.className = "tl-divider-tags";
+          if (step.isLoopStart) { const t = document.createElement("span"); t.className = "tl-divider-tag"; t.textContent = "LOOP START"; tags.appendChild(t); }
+          if (step.isLoopEnd) { const t = document.createElement("span"); t.className = "tl-divider-tag end-tag"; t.textContent = "LOOP END"; tags.appendChild(t); }
+          if (!step.isLoopStart && !step.isLoopEnd) { const t = document.createElement("span"); t.className = "tl-divider-tag"; t.textContent = "PHASE"; tags.appendChild(t); }
+          const lbl = document.createElement("div"); lbl.className = "tl-divider-label"; lbl.textContent = step.label || "";
+          card.append(tags, lbl); node.appendChild(card);
+        } else {
+          localStepNum += 1;
+          const stepNum = document.createElement("div"); stepNum.className = "tl-step-num"; stepNum.textContent = `#${localStepNum}`;
+          node.insertBefore(stepNum, ops);
+
+          const st = step.state || defaultState();
+          const iconBox = document.createElement("div"); iconBox.className = "tl-icon";
+          const badge = document.createElement("div"); badge.className = "tl-badge";
+
+          if (step.type === "char") {
+            const op = getOperator(step.charId);
+            if (op) {
+              const img = document.createElement("img"); img.className = "op-base"; img.src = op.icon; img.alt = op.name;
+              img.addEventListener("error", () => { img.remove(); iconBox.textContent = op.name.slice(0, 2); });
+              iconBox.appendChild(img);
+            } else { iconBox.textContent = "?"; }
+            const meta = ACTION_META[step.action] || { label: step.action, iconHtml: "" };
+            const enhMap = { skill: Boolean(st.skillEnhanced), link: Boolean(st.linkEnhanced), ult: Boolean(st.ultEnhanced) };
+            const isEnhanced = Boolean(enhMap[step.action]);
+            const isPerfectLink = step.action === "perfect_link";
+            const displayLabel = isEnhanced ? `強化${meta.label}` : meta.label;
+            badge.classList.add(step.action);
+            if (isPerfectLink) {
+              iconBox.classList.add("perfect-link");
+              const perfPill = document.createElement("div"); perfPill.className = "tl-enhance-pill"; perfPill.textContent = "完璧"; iconBox.appendChild(perfPill);
+            }
+            if (isEnhanced) {
+              iconBox.classList.add("enhanced-action");
+              if (step.action === "skill") iconBox.classList.add("enhanced-skill");
+              if (step.action === "ult") iconBox.classList.add("enhanced-ult");
+              badge.classList.add("enhanced");
+              const enhPill = document.createElement("div"); enhPill.className = "tl-enhance-pill"; enhPill.textContent = "強化"; iconBox.appendChild(enhPill);
+            }
+            badge.innerHTML = `${meta.iconHtml}<span>${displayLabel}</span>`;
+            if (step.action === "ult" && (st.ultStage || 1) > 1) {
+              const pill = document.createElement("div"); pill.className = "tl-stage-pill ult-pill"; pill.textContent = toRoman(st.ultStage); iconBox.appendChild(pill);
+              badge.innerHTML = `${meta.iconHtml}<span>${displayLabel} ${st.ultStage}段目</span>`;
+            }
+            if ((step.action === "link" || step.action === "perfect_link") && (st.linkStage || 1) > 1) {
+              const pill = document.createElement("div"); pill.className = "tl-stage-pill link-pill"; pill.textContent = toRoman(st.linkStage); iconBox.appendChild(pill);
+              badge.innerHTML = `${meta.iconHtml}<span>${displayLabel} ${st.linkStage}段目</span>`;
+            }
+            if (step.action === "skill" && (st.skillStage || 1) > 1) {
+              const pill = document.createElement("div"); pill.className = "tl-stage-pill skill-pill"; pill.textContent = toRoman(st.skillStage); iconBox.appendChild(pill);
+              badge.innerHTML = `${meta.iconHtml}<span>${displayLabel} ${st.skillStage}段目</span>`;
+            }
+          } else {
+            const meta = ACTION_META[step.common] || { label: step.common, short: "?", iconHtml: "" };
+            const commonEnhMap = { normal: Boolean(st.normalEnhanced), heavy: Boolean(st.heavyEnhanced) };
+            const isEnhanced = Boolean(commonEnhMap[step.common]);
+            const displayLabel = isEnhanced ? `強化${meta.label}` : meta.label;
+            const ownerOp = step.charId ? getOperator(step.charId) : null;
+            iconBox.classList.add(`common-${step.common}`);
+            iconBox.innerHTML = `${meta.iconHtml}<span class="common-txt">${meta.short}</span>`;
+            if (ownerOp) {
+              const ownerImg = document.createElement("img"); ownerImg.className = "tl-common-owner"; ownerImg.src = ownerOp.icon; ownerImg.alt = ownerOp.name; ownerImg.title = `実行: ${ownerOp.name}`;
+              ownerImg.addEventListener("error", () => ownerImg.remove()); iconBox.appendChild(ownerImg);
+            }
+            if (isEnhanced) {
+              iconBox.classList.add("enhanced-action");
+              const enhPill = document.createElement("div"); enhPill.className = "tl-enhance-pill"; enhPill.textContent = "強化"; iconBox.appendChild(enhPill);
+            }
+            badge.classList.add(step.common);
+            if (isEnhanced) badge.classList.add("enhanced");
+            const badgeText = step.common === "normal" ? `${displayLabel} ${st.normalStage || 1}段目` : displayLabel;
+            badge.innerHTML = `${meta.iconHtml}<span>${badgeText}</span>`;
+            if (step.common === "normal") {
+              const pill = document.createElement("div"); pill.className = "tl-stage-pill normal-pill"; pill.textContent = toRoman(st.normalStage || 1); iconBox.appendChild(pill);
+            }
+          }
+          node.append(iconBox, badge);
+
+          const statesWrap = document.createElement("div"); statesWrap.className = "tl-states";
+          ELEMENT_ATTACH.forEach(el => {
+            const v = st.attach?.[el.key] || 0;
+            if (v > 0) { const chip = document.createElement("div"); chip.className = `state-chip ${el.key}`; chip.innerHTML = `${el.svg}<span>${el.label.slice(0, 2)}×${v}</span>`; statesWrap.appendChild(chip); }
+          });
+          if ((st.crush || 0) > 0) { const chip = document.createElement("div"); chip.className = "state-chip crush"; chip.innerHTML = `${CRUSH_SVG}<span>クラッシュ×${st.crush}</span>`; statesWrap.appendChild(chip); }
+          if ((st.linkBuff || 0) > 0) { const chip = document.createElement("div"); chip.className = "state-chip buff"; chip.innerHTML = `${LINK_BUFF_SVG}<span>リンク×${st.linkBuff}</span>`; statesWrap.appendChild(chip); }
+          ARTS_STATUS.forEach(art => {
+            const v = st.artsStages?.[art.key] || 0;
+            if (v > 0) { const chip = document.createElement("div"); chip.className = `state-chip arts-chip ${art.element}`; chip.innerHTML = `<span class="arts-mark">${art.svg}</span><span>${art.label}×${v}</span>`; statesWrap.appendChild(chip); }
+          });
+          (st.statuses || []).forEach(key => {
+            const burst = BURST_STATUS.find(b => b.key === key);
+            if (burst) { const chip = document.createElement("div"); chip.className = `state-chip burst-chip ${burst.element}`; chip.innerHTML = `${burst.svg}<span>${burst.label}</span>`; statesWrap.appendChild(chip); return; }
+            const info = ALL_STATUS.find(x => x.key === key);
+            if (!info) return;
+            const chip = document.createElement("div"); chip.className = `state-chip ${info.cls}`; chip.innerHTML = `${info.svg}<span>${info.label}</span>`; statesWrap.appendChild(chip);
+          });
+          if (step.type === "char" && step.charId === "warfarin" && st.warfarinBloodMode) {
+            const chip = document.createElement("div");
+            chip.className = st.warfarinBloodMode === "blood" ? "state-chip blood-active" : "state-chip blood-non";
+            chip.textContent = st.warfarinBloodMode === "blood" ? "血色不安定状態" : "不安定状態";
+            statesWrap.appendChild(chip);
+          }
+          (st.specialStocks || []).forEach(item => {
+            const owner = item.ownerId ? getOperator(item.ownerId) : null;
+            const text = formatSpecialChipText(item);
+            const chip = document.createElement("div"); chip.className = "state-chip special"; chip.dataset.specialId = item.id;
+            if (owner) chip.innerHTML = `<img class="chip-avatar" src="${owner.icon}" alt="${owner.name}" onerror="this.remove()"><span>${text}</span>`;
+            else chip.textContent = text;
+            statesWrap.appendChild(chip);
+          });
+          if (statesWrap.children.length > 0) node.appendChild(statesWrap);
+        }
+
+        if (showConnector) {
+          const conn = document.createElement("div"); conn.className = "tl-connector";
+          conn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3,2 22,12 3,22" fill="rgba(100, 116, 139, 0.34)"/></svg>`;
+          node.appendChild(conn);
+        }
+        track.appendChild(node);
+      });
+
+      renderStateEditor();
+    }
+
+    function buildOwnerSelect(currentId, onChange, emptyLabel = "選択しない") {
+      const sel = document.createElement("select"); sel.className = "owner-select";
+      const noneOpt = document.createElement("option"); noneOpt.value = ""; noneOpt.textContent = emptyLabel; sel.appendChild(noneOpt);
+      Array.from(new Set([...selectedIds, ...(currentId ? [currentId] : [])])).forEach(id => {
+        const op = getOperator(id); if (!op) return;
+        const opt = document.createElement("option"); opt.value = op.id; opt.textContent = op.name; sel.appendChild(opt);
+      });
+      sel.value = currentId || "";
+      sel.addEventListener("change", () => onChange(sel.value || null));
+      return sel;
+    }
+
+    function renderStateEditor() {
+      const split = document.getElementById("workspaceSplit");
+      const editor = document.getElementById("stateEditor");
+      const body = document.getElementById("editorBody");
+      const title = document.getElementById("editorTitle");
+      const copyBtn = document.getElementById("copyPrevStateBtn");
+      const resetBtn = document.getElementById("resetStepStateBtn");
+
+      if (selectedStepIdx === null || !timeline[selectedStepIdx]) {
+        editor.classList.remove("open");
+        split.classList.remove("has-editor");
+        return;
+      }
+      editor.classList.add("open");
+      split.classList.add("has-editor");
+      syncEditorLabels();
+
+      const step = timeline[selectedStepIdx];
+      body.innerHTML = "";
+
+      if (step.type === "break") {
+        copyBtn.style.display = "none"; resetBtn.style.display = "none";
+        title.textContent = `行改行の編集`;
+        const box = document.createElement("div"); box.className = "editor-box"; box.style.gridColumn = "1 / -1";
+        box.innerHTML = `<div class="hint">ここでタイムラインを折り返し、矢印なしで次の行を #1 から始めます。</div>`;
+        body.appendChild(box); return;
+      }
+
+      if (step.type === "divider") {
+        copyBtn.style.display = "none"; resetBtn.style.display = "none";
+        title.textContent = `区切り・メモの編集`;
+        const box = document.createElement("div"); box.className = "editor-box"; box.style.gridColumn = "1 / -1";
+        box.innerHTML = `<div class="editor-box-title"><span>フェーズ見出し・ループ開始/終了点</span></div>`;
+        const row = document.createElement("div"); row.className = "stack-row";
+        const textarea = document.createElement("textarea"); textarea.className = "divider-memo-textarea"; textarea.value = step.label || "";
+        const commitMemo = () => { if (step.label === textarea.value) return; pushHistory(); step.label = textarea.value; saveTimeline(); renderTimeline(); };
+        textarea.addEventListener("change", commitMemo);
+        textarea.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); commitMemo(); } });
+        const startChk = document.createElement("label"); startChk.style.display = "inline-flex"; startChk.style.alignItems = "center"; startChk.style.gap = "4px";
+        const cbStart = document.createElement("input"); cbStart.type = "checkbox"; cbStart.checked = Boolean(step.isLoopStart);
+        cbStart.addEventListener("change", () => { pushHistory(); step.isLoopStart = cbStart.checked; saveTimeline(); renderTimeline(); });
+        startChk.append(cbStart, "開始");
+        const endChk = document.createElement("label"); endChk.style.display = "inline-flex"; endChk.style.alignItems = "center"; endChk.style.gap = "4px";
+        const cbEnd = document.createElement("input"); cbEnd.type = "checkbox"; cbEnd.checked = Boolean(step.isLoopEnd);
+        cbEnd.addEventListener("change", () => { pushHistory(); step.isLoopEnd = cbEnd.checked; saveTimeline(); renderTimeline(); });
+        endChk.append(cbEnd, "終了");
+        row.append(textarea, startChk, endChk); box.appendChild(row); body.appendChild(box); return;
+      }
+
+      copyBtn.style.display = ""; resetBtn.style.display = "";
+      const st = step.state;
+      const opName = step.type === "char" ? (getOperator(step.charId)?.name || "?") : ACTION_META[step.common].label;
+      const actName = step.type === "char"
+        ? ((step.action === "skill" && st.skillEnhanced) || (step.action === "link" && st.linkEnhanced) || (step.action === "ult" && st.ultEnhanced) ? `強化${ACTION_META[step.action].label}` : ACTION_META[step.action].label)
+        : ((step.common === "normal" && st.normalEnhanced) || (step.common === "heavy" && st.heavyEnhanced) ? `強化${ACTION_META[step.common].label}` : "共通");
+      title.textContent = `${opName} / ${actName}`;
+
+      const box1 = document.createElement("div"); box1.className = "editor-box";
+      box1.innerHTML = `<div class="editor-box-title"><span>付着・クラッシュ（MAX 4）</span></div>`;
+      const addCounterRow = (container, label, getVal, setVal, min, max, svgHtml = "", formatVal = v => String(v), color = "") => {
+        const row = document.createElement("div"); row.className = "stack-row";
+        const lbl = document.createElement("span"); lbl.className = "stack-label"; if (color) lbl.style.color = color; lbl.innerHTML = `${svgHtml}<span>${label}</span>`;
+        const ctrl = document.createElement("div"); ctrl.className = "stack-controls";
+        const minus = document.createElement("button"); minus.textContent = "-";
+        const val = document.createElement("span"); val.className = "stack-val"; val.textContent = formatVal(getVal());
+        const plus = document.createElement("button"); plus.textContent = "+";
+        minus.addEventListener("click", () => { pushHistory(); setVal(Math.max(min, getVal() - 1)); saveTimeline(); renderTimeline(); });
+        plus.addEventListener("click", () => { pushHistory(); setVal(Math.min(max, getVal() + 1)); saveTimeline(); renderTimeline(); });
+        ctrl.append(minus, val, plus); row.append(lbl, ctrl); container.appendChild(row);
+      };
+      ELEMENT_ATTACH.forEach(el => addCounterRow(box1, el.label, () => st.attach[el.key] || 0, v => { st.attach[el.key] = v; }, 0, 4, el.svg, v => String(v), el.color));
+      addCounterRow(box1, "クラッシュ", () => st.crush || 0, v => { st.crush = v; }, 0, 4, CRUSH_SVG, v => String(v), "var(--p-crush)");
+      body.appendChild(box1);
+
+      const box2 = document.createElement("div"); box2.className = "editor-box";
+      box2.innerHTML = `<div class="editor-box-title"><span>段階 / 固有</span></div>`;
+      if (step.type === "common") {
+        const ownerRow = document.createElement("div"); ownerRow.className = "stack-row";
+        const ownerLbl = document.createElement("span"); ownerLbl.className = "stack-label"; ownerLbl.textContent = "実行キャラ";
+        const ownerSel = buildOwnerSelect(step.charId || null, (newId) => { pushHistory(); step.charId = newId; saveTimeline(); renderTimeline(); }, "指定なし");
+        ownerRow.append(ownerLbl, ownerSel); box2.appendChild(ownerRow);
+      }
+      const appendEnhanceSwitch = (label, getEnh, setEnh) => {
+        const modeRow = document.createElement("div"); modeRow.className = "stack-row";
+        const modeLbl = document.createElement("span"); modeLbl.className = "stack-label"; modeLbl.textContent = label;
+        const modeSwitch = document.createElement("div"); modeSwitch.className = "mode-switch";
+        const normalBtn = document.createElement("button"); normalBtn.textContent = "通常"; normalBtn.className = !getEnh() ? "active" : "";
+        normalBtn.addEventListener("click", () => { pushHistory(); setEnh(false); saveTimeline(); renderTimeline(); });
+        const enhBtn = document.createElement("button"); enhBtn.textContent = "強化"; enhBtn.className = getEnh() ? "active" : "";
+        enhBtn.addEventListener("click", () => { pushHistory(); setEnh(true); saveTimeline(); renderTimeline(); });
+        modeSwitch.append(normalBtn, enhBtn); modeRow.append(modeLbl, modeSwitch); box2.appendChild(modeRow);
+      };
+      if (step.type === "char" && step.action === "skill") { addCounterRow(box2, "戦技段階", () => st.skillStage || 1, v => st.skillStage = v, 1, 99, "", toRoman); appendEnhanceSwitch("戦技種別", () => Boolean(st.skillEnhanced), v => { st.skillEnhanced = v; }); }
+      if (step.type === "char" && (step.action === "link" || step.action === "perfect_link")) { addCounterRow(box2, "連携段階", () => st.linkStage || 1, v => st.linkStage = v, 1, 99, "", toRoman); if (step.action === "link") appendEnhanceSwitch("連携種別", () => Boolean(st.linkEnhanced), v => { st.linkEnhanced = v; }); }
+      if (step.type === "char" && step.action === "ult") { addCounterRow(box2, "必殺段階", () => st.ultStage || 1, v => st.ultStage = v, 1, 99, "", toRoman); appendEnhanceSwitch("必殺種別", () => Boolean(st.ultEnhanced), v => { st.ultEnhanced = v; }); }
+      if (step.type === "common" && step.common === "normal") { addCounterRow(box2, "通常段階", () => st.normalStage || 1, v => st.normalStage = v, 1, 99, "", toRoman); appendEnhanceSwitch("通常種別", () => Boolean(st.normalEnhanced), v => { st.normalEnhanced = v; }); }
+      if (step.type === "common" && step.common === "heavy") { appendEnhanceSwitch("重撃種別", () => Boolean(st.heavyEnhanced), v => { st.heavyEnhanced = v; }); }
+
+      const spHeader = document.createElement("div"); spHeader.className = "stack-row special-header-row";
+      const spLbl = document.createElement("span"); spLbl.className = "stack-label"; spLbl.textContent = "固有";
+      const spCtrl = document.createElement("div"); spCtrl.className = "stack-controls";
+      const usedLabels = getUsedSpecialLabels();
+      const presetSel = document.createElement("select"); presetSel.className = "preset-select";
+      const pDef = document.createElement("option"); pDef.value = ""; pDef.textContent = usedLabels.length ? "履歴追加" : "履歴なし";
+      presetSel.appendChild(pDef);
+      usedLabels.forEach(lbl => { const opt = document.createElement("option"); opt.value = lbl; opt.textContent = lbl; presetSel.appendChild(opt); });
+      presetSel.disabled = usedLabels.length === 0;
+      presetSel.addEventListener("change", () => { if (!presetSel.value) return; pushHistory(); st.specialStocks.push(createSpecialEntry(presetSel.value, 0, step.charId || null)); saveTimeline(); renderTimeline(); });
+      const addSpBtn = document.createElement("button"); addSpBtn.textContent = "+ 固有";
+      addSpBtn.addEventListener("click", () => { pushHistory(); st.specialStocks.push(createSpecialEntry("", 0, step.charId || null)); saveTimeline(); renderTimeline(); });
+      spCtrl.append(presetSel, addSpBtn); spHeader.append(spLbl, spCtrl); box2.appendChild(spHeader);
+
+      const spList = document.createElement("div"); spList.className = "special-list";
+      st.specialStocks.forEach((item, sIdx) => {
+        const card = document.createElement("div"); card.className = "special-item";
+        const nameInput = document.createElement("input"); nameInput.type = "text"; nameInput.className = "special-name-input"; nameInput.setAttribute("list", "specialLabelHistory"); nameInput.value = item.label || "";
+        nameInput.addEventListener("change", () => { pushHistory(); item.label = nameInput.value; saveTimeline(); renderTimeline(); });
+        const ownerSel = buildOwnerSelect(item.ownerId, newId => { pushHistory(); item.ownerId = newId; saveTimeline(); renderTimeline(); });
+        const minus = document.createElement("button"); minus.textContent = "-";
+        const val = document.createElement("span"); val.className = "stack-val"; val.textContent = String(item.count || 0);
+        const plus = document.createElement("button"); plus.textContent = "+";
+        minus.addEventListener("click", () => { pushHistory(); item.count = Math.max(0, (item.count || 0) - 1); saveTimeline(); renderTimeline(); });
+        plus.addEventListener("click", () => { pushHistory(); item.count = Math.min(99, (item.count || 0) + 1); saveTimeline(); renderTimeline(); });
+        const delBtn = document.createElement("button"); delBtn.className = "del-mini"; delBtn.textContent = "×";
+        delBtn.addEventListener("click", () => { pushHistory(); st.specialStocks.splice(sIdx, 1); saveTimeline(); renderTimeline(); });
+        card.append(nameInput, ownerSel, minus, val, plus, delBtn); spList.appendChild(card);
+      });
+      box2.appendChild(spList);
+
+      if (step.type === "char" && step.charId === "warfarin") {
+        const wfSub = document.createElement("div"); wfSub.className = "editor-sub-label"; wfSub.textContent = "ワルファリン専用状態";
+        const wfGrid = document.createElement("div"); wfGrid.className = "tag-grid";
+        [["non_blood", "不安定状態", "blood-non"], ["blood", "血色不安定状態", "blood-active"]].forEach(([mode, label, cls]) => {
+          const active = st.warfarinBloodMode === mode;
+          const btn = document.createElement("button"); btn.type = "button"; btn.className = `tag-btn ${cls}` + (active ? " active-toggle" : ""); btn.textContent = label;
+          btn.addEventListener("click", () => { pushHistory(); st.warfarinBloodMode = active ? null : mode; saveTimeline(); renderTimeline(); });
+          wfGrid.appendChild(btn);
+        });
+        wfSub.appendChild(wfGrid); box2.appendChild(wfSub);
+      }
+      body.appendChild(box2);
+
+      const box3 = document.createElement("div"); box3.className = "editor-box";
+      box3.innerHTML = `<div class="editor-box-title"><span>異常 / 爆発 / 制御・支援</span></div>`;
+
+      const artsWrap = document.createElement("div"); artsWrap.className = "editor-group-sep";
+      const artsSub = document.createElement("div"); artsSub.className = "editor-sub-label"; artsSub.textContent = "アーツ異常"; artsWrap.appendChild(artsSub);
+      const artsGrid = document.createElement("div"); artsGrid.className = "tag-grid";
+      ARTS_STATUS.forEach(art => {
+        const active = Boolean(st.artsEnabled[art.key]) || (st.artsStages[art.key] || 0) > 0;
+        const btn = document.createElement("button"); btn.className = `tag-btn arts-btn ${art.element}` + (active ? " active-toggle" : ""); btn.innerHTML = `${art.svg}<span>${art.label}</span>`;
+        btn.addEventListener("click", () => { pushHistory(); if (active) { st.artsEnabled[art.key] = false; st.artsStages[art.key] = 0; } else { st.artsEnabled[art.key] = true; if (!st.artsStages[art.key]) st.artsStages[art.key] = 1; } saveTimeline(); renderTimeline(); });
+        artsGrid.appendChild(btn);
+      });
+      artsWrap.appendChild(artsGrid);
+
+      const activeArts = ARTS_STATUS.filter(art => Boolean(st.artsEnabled[art.key]) || (st.artsStages[art.key] || 0) > 0);
+      if (activeArts.length > 0) {
+        const list = document.createElement("div"); list.className = "arts-stage-list";
+        activeArts.forEach(art => {
+          const row = document.createElement("div"); row.className = "arts-stage-row";
+          const lbl = document.createElement("span"); lbl.className = "stack-label"; lbl.style.color = art.color; lbl.innerHTML = `${art.svg}<span>${art.label}</span>`;
+          const ctrl = document.createElement("div"); ctrl.className = "stack-controls";
+          const minus = document.createElement("button"); minus.textContent = "-";
+          const val = document.createElement("span"); val.className = "stack-val"; val.textContent = String(st.artsStages[art.key] || 0);
+          const plus = document.createElement("button"); plus.textContent = "+";
+          minus.addEventListener("click", () => { pushHistory(); const next = Math.max(0, (st.artsStages[art.key] || 0) - 1); st.artsStages[art.key] = next; if (!next) st.artsEnabled[art.key] = false; saveTimeline(); renderTimeline(); });
+          plus.addEventListener("click", () => { pushHistory(); st.artsEnabled[art.key] = true; st.artsStages[art.key] = Math.min(99, (st.artsStages[art.key] || 0) + 1); saveTimeline(); renderTimeline(); });
+          ctrl.append(minus, val, plus); row.append(lbl, ctrl); list.appendChild(row);
+        });
+        artsWrap.appendChild(list);
+      }
+      box3.appendChild(artsWrap);
+
+      const appendTagGroup = (subLabel, items, kind) => {
+        const wrap = document.createElement("div"); wrap.className = "editor-group-sep";
+        const sub = document.createElement("div"); sub.className = "editor-sub-label"; sub.textContent = subLabel; wrap.appendChild(sub);
+        const grid = document.createElement("div"); grid.className = "tag-grid";
+        items.forEach(item => {
+          const active = st.statuses.includes(item.key);
+          const btn = document.createElement("button");
+          const cls = kind === "burst" ? `burst-btn ${item.element}` : item.cls;
+          btn.className = `tag-btn ${cls}` + (active ? " active-toggle" : ""); btn.innerHTML = `${item.svg}<span>${item.label}</span>`;
+          btn.addEventListener("click", () => { pushHistory(); const i = st.statuses.indexOf(item.key); if (i >= 0) st.statuses.splice(i, 1); else st.statuses.push(item.key); saveTimeline(); renderTimeline(); });
+          grid.appendChild(btn);
+        });
+        wrap.appendChild(grid); box3.appendChild(wrap);
+        return { wrap, grid };
+      };
+
+      appendTagGroup("物理異常", PHYS_STATUS, "phys");
+      appendTagGroup("アーツ爆発", BURST_STATUS, "burst");
+      const ctrlGroup = appendTagGroup("制御・支援", EXTRA_STATUS, "extra");
+      const linkActive = Boolean(st.linkEnabled) || (st.linkBuff || 0) > 0;
+      const linkBtn = document.createElement("button"); linkBtn.className = "tag-btn buff" + (linkActive ? " active-toggle" : ""); linkBtn.innerHTML = `${LINK_BUFF_SVG}<span>リンク</span>`;
+      linkBtn.addEventListener("click", () => { pushHistory(); if (linkActive) { st.linkEnabled = false; st.linkBuff = 0; } else { st.linkEnabled = true; if (!st.linkBuff) st.linkBuff = 1; } saveTimeline(); renderTimeline(); });
+      ctrlGroup.grid.appendChild(linkBtn);
+      if (linkActive) {
+        const list = document.createElement("div"); list.className = "arts-stage-list";
+        const row = document.createElement("div"); row.className = "arts-stage-row";
+        const lbl = document.createElement("span"); lbl.className = "stack-label"; lbl.innerHTML = `${LINK_BUFF_SVG}<span>リンク</span>`;
+        const ctrl = document.createElement("div"); ctrl.className = "stack-controls";
+        const minus = document.createElement("button"); minus.textContent = "-";
+        const val = document.createElement("span"); val.className = "stack-val"; val.textContent = String(st.linkBuff || 0);
+        const plus = document.createElement("button"); plus.textContent = "+";
+        minus.addEventListener("click", () => { pushHistory(); const next = Math.max(0, (st.linkBuff || 0) - 1); st.linkBuff = next; if (!next) st.linkEnabled = false; saveTimeline(); renderTimeline(); });
+        plus.addEventListener("click", () => { pushHistory(); st.linkEnabled = true; st.linkBuff = Math.min(99, (st.linkBuff || 0) + 1); saveTimeline(); renderTimeline(); });
+        ctrl.append(minus, val, plus); row.append(lbl, ctrl); list.appendChild(row); ctrlGroup.wrap.appendChild(list);
+      }
+
+      body.appendChild(box3);
+    }
+
+    function renderRoster() {
+      const grid = document.getElementById("rosterGrid");
+      const countEl = document.getElementById("rosterResultCount");
+      grid.innerHTML = "";
+      const selectedGroups = new Set(selectedIds.map(id => getOperator(id)?.group).filter(Boolean));
+      const q = rosterQuery.trim().toLowerCase();
+      const filtered = OPERATORS.filter(op => !q || op.name.toLowerCase().includes(q) || op.id.toLowerCase().includes(q));
+      countEl.textContent = `${filtered.length} / ${OPERATORS.length}人表示`;
+      if (!filtered.length) { grid.innerHTML = `<span class="hint">一致するオペレーターが見つかりません。</span>`; return; }
+      filtered.forEach(op => {
+        const isSelected = selectedIds.includes(op.id);
+        const isBlocked = !isSelected && op.group && selectedGroups.has(op.group);
+        const card = document.createElement("div");
+        card.className = "op-card" + (isSelected ? " selected" : "") + (isBlocked ? " blocked" : "");
+        card.addEventListener("click", () => toggleOperator(op.id));
+        card.appendChild(createAvatar(op));
+        const nameEl = document.createElement("div"); nameEl.className = "op-name"; nameEl.textContent = op.name;
+        card.appendChild(nameEl); grid.appendChild(card);
+      });
+    }
+
+    document.getElementById("toggleDockModeBtn").addEventListener("click", () => {
+      document.getElementById("workspaceSplit").classList.toggle("dock-right");
+      syncEditorLabels();
+    });
+
+    document.getElementById("toggleEditorCollapseBtn").addEventListener("click", () => {
+      document.getElementById("stateEditor").classList.toggle("collapsed");
+      syncEditorLabels();
+    });
+
+    window.addEventListener("resize", syncEditorLabels);
+
+    document.getElementById("newRotationBtn").addEventListener("click", () => {
+      if (timeline.length > 0 && !confirm("現在のローテーションを閉じて、新しいローテーションを作成しますか？（未保存のものはUndoで戻せます）")) return;
+      pushHistory(); timeline = []; selectedStepIdx = null; activePresetId = "";
+      document.getElementById("presetNameInput").value = "";
+      saveTimeline(); renderPresetControls(); renderTimeline();
+    });
+
+    document.getElementById("savePresetBtn").addEventListener("click", () => {
+      const name = (document.getElementById("presetNameInput").value || "").trim() || `ローテ_${presets.length + 1}`;
+      const item = { id: "pr_" + Date.now().toString(36), name, party: [...selectedIds], timeline: JSON.parse(JSON.stringify(timeline)), updatedAt: Date.now() };
+      presets.unshift(item); activePresetId = item.id; savePresets(); renderPresetControls(); renderShotHeader();
+    });
+
+    document.getElementById("overwritePresetBtn").addEventListener("click", () => {
+      const target = presets.find(p => p.id === activePresetId); if (!target) return;
+      const typed = (document.getElementById("presetNameInput").value || "").trim();
+      if (typed) target.name = typed;
+      target.party = [...selectedIds]; target.timeline = JSON.parse(JSON.stringify(timeline)); target.updatedAt = Date.now();
+      savePresets(); renderPresetControls(); renderShotHeader();
+    });
+
+    document.getElementById("presetSelect").addEventListener("change", (e) => { activePresetId = e.target.value; renderPresetControls(); });
+    document.getElementById("loadPresetBtn").addEventListener("click", () => { if (activePresetId) loadPresetById(activePresetId); });
+    document.getElementById("deletePresetBtn").addEventListener("click", () => {
+      if (!activePresetId || !confirm("このプリセットを削除しますか？")) return;
+      presets = presets.filter(p => p.id !== activePresetId); activePresetId = ""; savePresets(); renderPresetControls();
+    });
+    document.getElementById("presetNameInput").addEventListener("input", renderShotHeader);
+
+    function setShotMode(enabled) {
+      document.body.classList.toggle("shot-mode", enabled);
+      document.getElementById("toggleShotModeBtn").classList.toggle("active-toggle", enabled);
+      if (enabled) renderShotHeader();
+    }
+    document.getElementById("toggleShotModeBtn").addEventListener("click", () => setShotMode(!document.body.classList.contains("shot-mode")));
+    document.getElementById("exitShotModeBtn").addEventListener("click", () => setShotMode(false));
+
+    const rosterSearchInput = document.getElementById("rosterSearchInput");
+    rosterSearchInput.addEventListener("input", (e) => { rosterQuery = e.target.value || ""; renderRoster(); });
+    document.getElementById("clearRosterSearchBtn").addEventListener("click", () => { rosterQuery = ""; rosterSearchInput.value = ""; renderRoster(); rosterSearchInput.focus(); });
+
+    document.querySelectorAll("[data-action]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!activeCharId) { alert("先に編成するキャラを選んでください。"); return; }
+        const action = btn.dataset.action;
+        if (action === "perfect_link" && activeCharId !== "rossi") { alert("完璧連携はロッシ専用です。"); return; }
+        pushHistory(); timeline.push({ type: "char", charId: activeCharId, action, state: defaultState() });
+        selectedStepIdx = timeline.length - 1; saveTimeline(); renderTimeline();
+      });
+    });
+
+    document.querySelectorAll("[data-common]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        pushHistory(); timeline.push({ type: "common", common: btn.dataset.common, charId: null, state: defaultState() });
+        selectedStepIdx = timeline.length - 1; saveTimeline(); renderTimeline();
+      });
+    });
+
+    document.getElementById("addDividerBtn").addEventListener("click", () => {
+      pushHistory(); const divStep = { type: "divider", label: "", isLoopStart: false, isLoopEnd: false };
+      if (selectedStepIdx !== null && timeline[selectedStepIdx]) { timeline.splice(selectedStepIdx + 1, 0, divStep); selectedStepIdx += 1; }
+      else { timeline.push(divStep); selectedStepIdx = timeline.length - 1; }
+      saveTimeline(); renderTimeline();
+    });
+
+    document.getElementById("addLineBreakBtn").addEventListener("click", () => {
+      pushHistory(); const breakStep = { type: "break" };
+      if (selectedStepIdx !== null && timeline[selectedStepIdx]) { timeline.splice(selectedStepIdx + 1, 0, breakStep); selectedStepIdx += 1; }
+      else { timeline.push(breakStep); selectedStepIdx = timeline.length - 1; }
+      saveTimeline(); renderTimeline();
+    });
+
+    document.getElementById("undoBtn").addEventListener("click", () => { if (undoStack.length) { redoStack.push(cloneSnapshot()); applySnapshot(undoStack.pop()); } });
+    document.getElementById("redoBtn").addEventListener("click", () => { if (redoStack.length) { undoStack.push(cloneSnapshot()); applySnapshot(redoStack.pop()); } });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && document.body.classList.contains("shot-mode")) { setShotMode(false); return; }
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); document.getElementById("undoBtn").click(); }
+      else if ((e.key.toLowerCase() === "z" && e.shiftKey) || e.key.toLowerCase() === "y") { e.preventDefault(); document.getElementById("redoBtn").click(); }
+    });
+
+    document.getElementById("copyPrevStateBtn").addEventListener("click", () => {
+      if (selectedStepIdx <= 0 || !timeline[selectedStepIdx] || timeline[selectedStepIdx].type === "divider" || timeline[selectedStepIdx].type === "break") return;
+      let prevIdx = selectedStepIdx - 1;
+      while (prevIdx >= 0 && (timeline[prevIdx].type === "divider" || timeline[prevIdx].type === "break")) prevIdx--;
+      if (prevIdx < 0) return;
+      pushHistory();
+      const prev = timeline[prevIdx].state || defaultState();
+      const cur = timeline[selectedStepIdx].state || defaultState();
+      timeline[selectedStepIdx].state = {
+        ultStage: cur.ultStage || 1, linkStage: cur.linkStage || 1, skillStage: cur.skillStage || 1, normalStage: cur.normalStage || 1,
+        skillEnhanced: Boolean(cur.skillEnhanced), linkEnhanced: Boolean(cur.linkEnhanced), ultEnhanced: Boolean(cur.ultEnhanced),
+        normalEnhanced: Boolean(cur.normalEnhanced), heavyEnhanced: Boolean(cur.heavyEnhanced),
+        attach: { ...prev.attach }, crush: prev.crush || 0, linkBuff: prev.linkBuff || 0, linkEnabled: Boolean(prev.linkEnabled) || (prev.linkBuff || 0) > 0,
+        artsStages: { ...defaultArtsStages(), ...(prev.artsStages || {}) }, artsEnabled: { burn: false, shock: false, freeze: false, corrosion: false, ...(prev.artsEnabled || {}) },
+        warfarinBloodMode: prev.warfarinBloodMode || null,
+        specialStocks: (prev.specialStocks || []).map(it => createSpecialEntry(it.label || "", it.count || 0, it.ownerId || null)),
+        statuses: [...(prev.statuses || [])]
+      };
+      saveTimeline(); renderTimeline();
+    });
+
+    document.getElementById("resetStepStateBtn").addEventListener("click", () => {
+      if (selectedStepIdx === null || !timeline[selectedStepIdx] || timeline[selectedStepIdx].type === "divider" || timeline[selectedStepIdx].type === "break") return;
+      pushHistory(); timeline[selectedStepIdx].state = defaultState(); saveTimeline(); renderTimeline();
+    });
+
+    document.getElementById("clearTimelineBtn").addEventListener("click", () => {
+      if (!timeline.length || !confirm("ローテーションをすべて削除しますか？")) return;
+      pushHistory(); timeline = []; selectedStepIdx = null; saveTimeline(); renderTimeline();
+    });
+
+    document.getElementById("clearPartyBtn").addEventListener("click", () => {
+      pushHistory(); selectedIds = []; activeCharId = null; saveSelection(); render();
+    });
+
+    function render() {
+      renderPartySlots(); renderPickerChars(); renderPresetControls(); renderTimeline(); renderRoster(); updateHistoryButtons(); syncEditorLabels();
+    }
+
+    decorateActionButtons();
+    render();
+  </script>
+</body>
+</html>
